@@ -353,3 +353,41 @@ def editar_producto(request, producto_id):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+# ==========================================================
+# CRUD DE SERVICIOS (Administración)
+# ==========================================================
+
+@api_view(['POST'])
+def crear_servicio(request):
+    serializer = ServicioSerializer(data=request.data)
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['PATCH', 'PUT'])
+def editar_servicio(request, servicio_id):
+    try:
+        servicio = Servicio.objects.get(pk=servicio_id)
+    except Servicio.DoesNotExist:
+        return Response({"error": "Servicio no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+
+    serializer = ServicioSerializer(servicio, data=request.data, partial=True)
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['DELETE'])
+def eliminar_servicio(request, servicio_id):
+    try:
+        servicio = Servicio.objects.get(pk=servicio_id)
+        servicio.delete()
+        return Response({"mensaje": "Servicio eliminado"}, status=status.HTTP_200_OK)
+    except Servicio.DoesNotExist:
+        return Response({"error": "Servicio no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
