@@ -44,5 +44,8 @@ urlpatterns = [
     path('api/servicios/<int:servicio_id>/', views.editar_servicio, name='editar_servicio'),
     path('api/servicios/<int:servicio_id>/eliminar/', views.eliminar_servicio, name='eliminar_servicio'),
 
+    # --- Reposiciones ---
+    path('api/reposiciones/', views.crear_reposicion, name='crear_reposicion'),
+
 ]
 

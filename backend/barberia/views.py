@@ -4,9 +4,10 @@ from .serializers import ServicioSerializer, BarberoSerializer, ProductoSerializ
 from rest_framework import status
 from .serializers import CitaSerializer
 from django.db import transaction
+from django.db.models import F
 from django.core.mail import send_mail
 from django.conf import settings
-from .models import Usuario, Cliente, Barbero, Cita, Servicio, Producto
+from .models import Usuario, Cliente, Barbero, Cita, Servicio, Administrador, Producto, Reposicion
 from datetime import date
 
 @api_view(['GET'])
@@ -411,5 +412,57 @@ def eliminar_servicio(request, servicio_id):
         return Response({"mensaje": "Servicio eliminado"}, status=status.HTTP_200_OK)
     except Servicio.DoesNotExist:
         return Response({"error": "Servicio no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ==========================================================
+# API DE REPOSICIONES
+# ==========================================================
+
+@api_view(['POST'])
+def crear_reposicion(request):
+    """
+    Registra un ingreso en reposiciones y suma la cantidad a productos.stock
+    de forma atómica.
+    Espera: id_administrador, id_producto, cantidad
+    """
+    data = request.data
+    try:
+        id_administrador = data['id_administrador']
+        id_producto = data['id_producto']
+        cantidad = int(data['cantidad'])
+
+        if cantidad <= 0:
+            return Response({"error": "La cantidad debe ser mayor a 0."}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            # Bloqueamos la fila del producto para evitar condiciones de carrera
+            producto = Producto.objects.select_for_update().get(pk=id_producto)
+            administrador = Administrador.objects.get(pk=id_administrador)
+
+            reposicion = Reposicion.objects.create(
+                cantidad=cantidad,
+                administrador=administrador,
+                producto=producto,
+            )
+
+            # Sumamos al stock de forma atómica
+            producto.stock = F('stock') + cantidad
+            producto.save()
+            producto.refresh_from_db()
+
+        return Response({
+            "mensaje": "Reposición registrada",
+            "id_reposicion": reposicion.pk,
+            "nuevo_stock": producto.stock,
+        }, status=status.HTTP_201_CREATED)
+
+    except Producto.DoesNotExist:
+        return Response({"error": "Producto no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+    except Administrador.DoesNotExist:
+        return Response({"error": "Administrador no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+    except (KeyError, ValueError):
+        return Response({"error": "Datos incompletos o inválidos."}, status=status.HTTP_400_BAD_REQUEST)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)

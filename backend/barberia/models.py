@@ -34,6 +34,15 @@ class Barbero(models.Model):
     class Meta:
         db_table = 'barberos'
 
+class Administrador(models.Model):
+    id_administrador = models.AutoField(primary_key=True)
+    cedula = models.CharField(max_length=20, unique=True)
+    nombre = models.CharField(max_length=20)
+    usuario = models.OneToOneField(Usuario, on_delete=models.RESTRICT, db_column='id_usuario')
+
+    class Meta:
+        db_table = 'administradores'
+
 class Servicio(models.Model):
     id_servicio = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=100, unique=True)
@@ -52,6 +61,16 @@ class Producto(models.Model):
 
     class Meta:
         db_table = 'productos'
+
+class Reposicion(models.Model):
+    id_reposicion = models.AutoField(primary_key=True)
+    fecha = models.DateField(auto_now_add=True)
+    cantidad = models.IntegerField()
+    administrador = models.ForeignKey(Administrador, on_delete=models.RESTRICT, db_column='id_administrador')
+    producto = models.ForeignKey(Producto, on_delete=models.RESTRICT, db_column='id_producto')
+
+    class Meta:
+        db_table = 'reposiciones'
 
 class Cita(models.Model):
     ESTADOS = [
