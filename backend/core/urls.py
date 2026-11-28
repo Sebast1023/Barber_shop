@@ -47,5 +47,9 @@ urlpatterns = [
     # --- Reposiciones ---
     path('api/reposiciones/', views.crear_reposicion, name='crear_reposicion'),
 
+    # --- Empleados (usuario + perfil atómico) ---
+    path('api/usuarios/empleado/', views.crear_empleado, name='crear_empleado'),
+    path('api/empleados/', views.listar_empleados, name='listar_empleados'),
+    path('api/empleados/<str:rol>/<int:empleado_id>/', views.eliminar_empleado, name='eliminar_empleado'),
 ]
 

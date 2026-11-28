@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import F
 from django.core.mail import send_mail
 from django.conf import settings
-from .models import Usuario, Cliente, Barbero, Cita, Servicio, Administrador, Producto, Reposicion
+from .models import Usuario, Cliente, Barbero, Cita, Servicio, Recepcionista, Administrador, Producto, Reposicion
 from datetime import date
 
 @api_view(['GET'])
@@ -466,3 +466,141 @@ def crear_reposicion(request):
         return Response({"error": "Datos incompletos o inválidos."}, status=status.HTTP_400_BAD_REQUEST)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ==========================================================
+# CREAR CUENTA DE EMPLEADO (usuario + perfil) ATÓMICO
+# ==========================================================
+
+@api_view(['POST'])
+def crear_empleado(request):
+    """
+    Crea una cuenta en usuarios + el perfil correspondiente (barberos o
+    recepcionistas) en una sola transacción.
+    Espera: correo, contrasena, rol ('BARBERO'|'RECEPCIONISTA'),
+            nombre, cedula, telefono, [experiencia para barbero]
+    """
+    data = request.data
+    try:
+        rol = (data.get('rol') or '').upper()
+        if rol not in ('BARBERO', 'RECEPCIONISTA'):
+            return Response({"error": "Rol inválido. Use BARBERO o RECEPCIONISTA."}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            usuario = Usuario.objects.create(
+                correo=data['correo'],
+                contrasena=data['contrasena'],
+                rol=rol,
+            )
+
+            if rol == 'BARBERO':
+                perfil = Barbero.objects.create(
+                    cedula=data['cedula'],
+                    nombre=data['nombre'],
+                    telefono=data['telefono'],
+                    experiencia=data.get('experiencia'),
+                    usuario=usuario,
+                )
+            else:  # RECEPCIONISTA
+                perfil = Recepcionista.objects.create(
+                    cedula=data['cedula'],
+                    nombre=data['nombre'],
+                    telefono=data['telefono'],
+                    usuario=usuario,
+                )
+
+        return Response({
+            "mensaje": f"Empleado {rol} creado",
+            "id_usuario": usuario.pk,
+            "id_perfil": perfil.pk,
+        }, status=status.HTTP_201_CREATED)
+
+    except KeyError as k:
+        return Response({"error": f"Falta el campo {str(k)}"}, status=status.HTTP_400_BAD_REQUEST)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ==========================================================
+# GESTIÓN DE EMPLEADOS: LISTAR Y DAR DE BAJA
+# ==========================================================
+
+@api_view(['GET'])
+def listar_empleados(request):
+    """
+    Lista barberos y recepcionistas actuales para el panel de administración.
+    """
+    try:
+        barberos = [
+            {
+                "id": b.id_barbero,
+                "rol": "BARBERO",
+                "nombre": b.nombre,
+                "cedula": b.cedula,
+                "telefono": b.telefono,
+                "experiencia": b.experiencia,
+                "correo": b.usuario.correo if b.usuario_id else None,
+                "id_usuario": b.usuario_id,
+            }
+            for b in Barbero.objects.select_related('usuario').order_by('nombre')
+        ]
+
+        recepcionistas = [
+            {
+                "id": r.id_recepcionista,
+                "rol": "RECEPCIONISTA",
+                "nombre": r.nombre,
+                "cedula": r.cedula,
+                "telefono": r.telefono,
+                "experiencia": None,
+                "correo": r.usuario.correo if r.usuario_id else None,
+                "id_usuario": r.usuario_id,
+            }
+            for r in Recepcionista.objects.select_related('usuario').order_by('nombre')
+        ]
+
+        return Response({
+            "barberos": barberos,
+            "recepcionistas": recepcionistas,
+        }, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['DELETE'])
+def eliminar_empleado(request, rol, empleado_id):
+    """
+    Da de baja a un empleado (barbero o recepcionista) y su usuario asociado,
+    en una sola transacción.
+    rol: 'barbero' | 'recepcionista'
+    """
+    rol = (rol or '').lower()
+    try:
+        with transaction.atomic():
+            if rol == 'barbero':
+                empleado = Barbero.objects.select_related('usuario').get(pk=empleado_id)
+            elif rol == 'recepcionista':
+                empleado = Recepcionista.objects.select_related('usuario').get(pk=empleado_id)
+            else:
+                return Response({"error": "Rol inválido. Use 'barbero' o 'recepcionista'."},
+                                status=status.HTTP_400_BAD_REQUEST)
+
+            usuario = empleado.usuario
+            # Al borrar el usuario, la FK ON DELETE CASCADE elimina el perfil;
+            # borramos explícitamente el perfil primero por seguridad.
+            empleado.delete()
+            if usuario:
+                usuario.delete()
+
+        return Response({"mensaje": f"{rol.capitalize()} eliminado."}, status=status.HTTP_200_OK)
+
+    except Barbero.DoesNotExist:
+        return Response({"error": "Barbero no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+    except Recepcionista.DoesNotExist:
+        return Response({"error": "Recepcionista no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+    except Exception as e:
+        # Si el empleado tiene citas asociadas (RESTRICT), lo informamos con claridad.
+        return Response(
+            {"error": "No se puede eliminar: el empleado tiene registros asociados (ej. citas). Detalle: " + str(e)},
+            status=status.HTTP_400_BAD_REQUEST
+        )

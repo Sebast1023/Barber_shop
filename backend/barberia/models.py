@@ -34,6 +34,16 @@ class Barbero(models.Model):
     class Meta:
         db_table = 'barberos'
 
+class Recepcionista(models.Model):
+    id_recepcionista = models.AutoField(primary_key=True)
+    cedula = models.CharField(max_length=20, unique=True)
+    nombre = models.CharField(max_length=20)
+    telefono = models.CharField(max_length=20)
+    usuario = models.OneToOneField(Usuario, on_delete=models.CASCADE, db_column='id_usuario')
+
+    class Meta:
+        db_table = 'recepcionistas'
+
 class Administrador(models.Model):
     id_administrador = models.AutoField(primary_key=True)
     cedula = models.CharField(max_length=20, unique=True)
