@@ -1,6 +1,6 @@
 # barberia/serializers.py
 from rest_framework import serializers
-from .models import Servicio, Barbero, Cita
+from .models import Servicio, Barbero, Cita, Producto
 
 class ServicioSerializer(serializers.ModelSerializer):
     class Meta:
@@ -15,4 +15,9 @@ class BarberoSerializer(serializers.ModelSerializer):
 class CitaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Cita
+        fields = '__all__'
+
+class ProductoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Producto
         fields = '__all__'

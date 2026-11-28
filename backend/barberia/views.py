@@ -1,12 +1,12 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from .serializers import ServicioSerializer, BarberoSerializer
+from .serializers import ServicioSerializer, BarberoSerializer, ProductoSerializer
 from rest_framework import status
 from .serializers import CitaSerializer
 from django.db import transaction
 from django.core.mail import send_mail
 from django.conf import settings
-from .models import Usuario, Cliente, Barbero, Cita, Servicio
+from .models import Usuario, Cliente, Barbero, Cita, Servicio, Producto
 from datetime import date
 
 @api_view(['GET'])
@@ -325,3 +325,31 @@ def historial_barbero(request, barbero_id):
         }, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+# ==========================================================
+# API DE PRODUCTOS
+# ==========================================================
+
+@api_view(['POST'])
+def crear_producto(request):
+    """CRUD de productos: crear."""
+    serializer = ProductoSerializer(data=request.data)
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['PATCH', 'PUT'])
+def editar_producto(request, producto_id):
+    """CRUD de productos: editar precio y descripción (y otros campos)."""
+    try:
+        producto = Producto.objects.get(pk=producto_id)
+    except Producto.DoesNotExist:
+        return Response({"error": "Producto no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+
+    serializer = ProductoSerializer(producto, data=request.data, partial=True)
+    if serializer.is_valid():
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

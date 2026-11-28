@@ -43,6 +43,16 @@ class Servicio(models.Model):
     class Meta:
         db_table = 'servicios'
 
+class Producto(models.Model):
+    id_producto = models.AutoField(primary_key=True)
+    nombre = models.CharField(max_length=100, unique=True)
+    descripcion = models.CharField(max_length=200, null=True, blank=True)
+    stock = models.IntegerField(default=0)
+    precio = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        db_table = 'productos'
+
 class Cita(models.Model):
     ESTADOS = [
         ('PENDIENTE', 'Pendiente'),
