@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración | Barbería</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/citas.css">
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <header>
+        <nav class="navbar">
+            <a href="../index.html" class="logo">
+                <img src="../img/Logo.jpg" alt="Logo de la barbería">
+            </a>
+            <ul class="nav-links">
+                <li><a href="#" style="color:#cda45e;">Administración</a></li>
+                <li><a href="panel-analista.html">Reportes</a></li>
+            </ul>
+            <div class="nav-buttons">
+                <span id="nombre-admin" style="color:#ccc; margin-right:20px; font-size:14px;">Hola</span>
+                <button id="btn-logout-admin" class="btn-secondary" style="cursor:pointer; background:transparent;">Cerrar sesión</button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="appointments-page">
+        <div class="appointments-header">
+            <p>GESTIÓN</p>
+            <h1>Panel de Administración</h1>
+            <span>Administra productos, servicios, inventario y personal.</span>
+        </div>
+
+        <div class="appointments-container">
+
+            <!-- =========================
+                 PRODUCTOS
+                 ========================= -->
+            <section class="appointments-section">
+                <div class="section-heading"><h2>Productos</h2></div>
+
+                <!-- Crear producto -->
+                <form id="form-producto" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:12px; margin-top:15px;">
+                    <input type="text" id="p-nombre" placeholder="Nombre" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="text" id="p-descripcion" placeholder="Descripción" style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="number" id="p-stock" placeholder="Stock inicial" min="0" value="0" style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="number" id="p-precio" placeholder="Precio" min="0" step="0.01" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <button type="submit" class="btn-primary" style="cursor:pointer;">Crear producto</button>
+                </form>
+
+                <div id="productos-list" style="margin-top:20px;">
+                    <p style="color:#ccc;">Cargando productos...</p>
+                </div>
+            </section>
+
+            <!-- =========================
+                 REPOSICIÓN DE STOCK
+                 ========================= -->
+            <section class="appointments-section" style="margin-top:45px;">
+                <div class="section-heading"><h2>Reposición de Inventario</h2></div>
+
+                <form id="form-reposicion" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:12px; margin-top:15px;">
+                    <select id="r-producto" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;"></select>
+                    <input type="number" id="r-cantidad" placeholder="Cantidad a ingresar" min="1" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <button type="submit" class="btn-primary" style="cursor:pointer;">Registrar reposición</button>
+                </form>
+            </section>
+
+            <!-- =========================
+                 SERVICIOS
+                 ========================= -->
+            <section class="appointments-section" style="margin-top:45px;">
+                <div class="section-heading"><h2>Servicios</h2></div>
+
+                <form id="form-servicio" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:12px; margin-top:15px;">
+                    <input type="text" id="s-nombre" placeholder="Nombre" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="text" id="s-descripcion" placeholder="Descripción" style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="number" id="s-precio" placeholder="Precio" min="0" step="0.01" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <button type="submit" class="btn-primary" style="cursor:pointer;">Crear servicio</button>
+                </form>
+
+                <div id="servicios-list" style="margin-top:20px;">
+                    <p style="color:#ccc;">Cargando servicios...</p>
+                </div>
+            </section>
+
+            <!-- =========================
+                 ALTA DE EMPLEADOS
+                 ========================= -->
+            <section class="appointments-section" style="margin-top:45px;">
+                <div class="section-heading"><h2>Alta de Empleados</h2></div>
+
+                <form id="form-empleado" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:12px; margin-top:15px;">
+                    <select id="e-rol" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                        <option value="BARBERO">Barbero</option>
+                        <option value="RECEPCIONISTA">Recepcionista</option>
+                    </select>
+                    <input type="text" id="e-nombre" placeholder="Nombre" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="text" id="e-cedula" placeholder="Cédula" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="text" id="e-telefono" placeholder="Teléfono" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="email" id="e-correo" placeholder="Correo" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="password" id="e-contrasena" placeholder="Contraseña" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <input type="text" id="e-experiencia" placeholder="Experiencia (solo barbero)" style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    <button type="submit" class="btn-primary" style="cursor:pointer;">Crear empleado</button>
+                </form>
+            </section>
+
+            <!-- =========================
+                 EMPLEADOS ACTUALES
+                 ========================= -->
+            <section class="appointments-section" style="margin-top:45px;">
+                <div class="section-heading"><h2>Empleados Actuales</h2></div>
+
+                <h3 style="color:#cda45e; font-size:16px; margin-top:15px;">Barberos</h3>
+                <div id="lista-barberos" style="margin-top:10px;">
+                    <p style="color:#ccc;">Cargando barberos...</p>
+                </div>
+
+                <h3 style="color:#cda45e; font-size:16px; margin-top:25px;">Recepcionistas</h3>
+                <div id="lista-recepcionistas" style="margin-top:10px;">
+                    <p style="color:#ccc;">Cargando recepcionistas...</p>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script src="../js/admin.js"></script>
+</body>
+</html>
