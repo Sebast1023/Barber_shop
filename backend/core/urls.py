@@ -33,5 +33,16 @@ urlpatterns = [
     path('api/citas/completar/<int:cita_id>/', views.actualizar_estado_cita, name='completar_cita'),
     path('api/citas/ocupadas/', views.horas_ocupadas, name='horas_ocupadas'),
     path('api/citas/barbero/<int:barbero_id>/historial/', views.historial_barbero, name='historial_barbero'),
+
+    # --- Productos (catálogo + CRUD) ---
+    path('api/productos/crear/', views.crear_producto, name='crear_producto'),
+    path('api/productos/<int:producto_id>/', views.editar_producto, name='editar_producto'),
+    path('api/productos/<int:producto_id>/eliminar/', views.eliminar_producto, name='eliminar_producto'),
+
+    # --- Servicios (CRUD administración) ---
+    path('api/servicios/crear/', views.crear_servicio, name='crear_servicio'),
+    path('api/servicios/<int:servicio_id>/', views.editar_servicio, name='editar_servicio'),
+    path('api/servicios/<int:servicio_id>/eliminar/', views.eliminar_servicio, name='eliminar_servicio'),
+
 ]
 
