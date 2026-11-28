@@ -326,6 +326,7 @@ def historial_barbero(request, barbero_id):
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
+
 # ==========================================================
 # API DE PRODUCTOS
 # ==========================================================
@@ -353,6 +354,27 @@ def editar_producto(request, producto_id):
         serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['DELETE'])
+def eliminar_producto(request, producto_id):
+    try:
+        producto = Producto.objects.get(pk=producto_id)
+        producto.delete()
+        return Response(
+            {"mensaje": "Producto eliminado"},
+            status=status.HTTP_200_OK
+        )
+    except Producto.DoesNotExist:
+        return Response(
+            {"error": "Producto no encontrado"},
+            status=status.HTTP_404_NOT_FOUND
+        )
+    except Exception as e:
+        return Response(
+            {"error": str(e)},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
 # ==========================================================
 # CRUD DE SERVICIOS (Administración)
