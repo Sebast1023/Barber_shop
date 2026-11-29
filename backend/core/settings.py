@@ -142,5 +142,9 @@ MAILERS = {
 }
 
 DEFAULT_FROM_EMAIL = 'barbershooop67@gmail.com' # El mismo de tu MAILERS
+
+# URL base del frontend, usada para construir el enlace de recuperación.
+FRONTEND_BASE_URL = 'http://127.0.0.1:5500/frontend'
+
 CORS_ALLOW_ALL_ORIGINS = True
 

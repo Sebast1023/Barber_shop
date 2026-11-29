@@ -6,6 +6,9 @@ class Usuario(models.Model):
     contrasena = models.CharField(max_length=200)
     rol = models.CharField(max_length=80, default='CLIENTE')
     fecha_registro = models.DateField(auto_now_add=True)
+    # Recuperación de contraseña: token temporal y su expiración.
+    reset_token = models.CharField(max_length=100, null=True, blank=True)
+    reset_token_expira = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'usuarios'

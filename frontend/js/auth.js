@@ -92,13 +92,84 @@ if (loginForm) {
 }
 
 // ===============================
-// RECUPERAR CONTRASEÑA (Pendiente de lógica backend)
+// RECUPERAR CONTRASEÑA 
 // ===============================
 const recoverForm = document.querySelector("#recoverForm");
 if (recoverForm) {
-    recoverForm.addEventListener("submit", (event) => {
+    recoverForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        alert("Si existe una cuenta asociada a este correo, recibirás instrucciones para recuperar tu contraseña.");
-        window.location.href = "login.html";
+
+        const correo = document.querySelector("#recoverEmail").value.trim();
+
+        try {
+            const response = await fetch("http://127.0.0.1:8000/api/recuperar/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ correo })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                alert(data.mensaje || "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.");
+                window.location.href = "login.html";
+            } else {
+                alert("Error: " + (data.error || "No se pudo procesar la solicitud."));
+            }
+        } catch (error) {
+            console.error("Error solicitando recuperación:", error);
+            alert("Hubo un error de conexión con el servidor.");
+        }
+    });
+}
+
+// ===============================
+// RESTABLECER CONTRASEÑA (con token del enlace)
+// ===============================
+const resetForm = document.querySelector("#resetForm");
+if (resetForm) {
+    // Tomamos el token de la URL: restablecer.html?token=XXXX
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token");
+
+    if (!token) {
+        alert("Enlace inválido: falta el token de recuperación.");
+    }
+
+    resetForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const contrasena = document.querySelector("#newPassword").value.trim();
+        const confirmar = document.querySelector("#confirmNewPassword").value.trim();
+
+        if (contrasena !== confirmar) {
+            alert("Las contraseñas no coinciden.");
+            return;
+        }
+
+        if (contrasena.length < 6) {
+            alert("La contraseña debe tener al menos 6 caracteres.");
+            return;
+        }
+
+        try {
+            const response = await fetch("http://127.0.0.1:8000/api/restablecer/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ token, contrasena })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                alert(data.mensaje || "Contraseña actualizada.");
+                window.location.href = "login.html";
+            } else {
+                alert("Error: " + (data.error || "No se pudo restablecer la contraseña."));
+            }
+        } catch (error) {
+            console.error("Error restableciendo contraseña:", error);
+            alert("Hubo un error de conexión con el servidor.");
+        }
     });
 }
