@@ -72,6 +72,49 @@ class Producto(models.Model):
     class Meta:
         db_table = 'productos'
 
+class Venta(models.Model):
+    METODOS_PAGO = [
+        ('EFECTIVO', 'Efectivo'),
+        ('TARJETA', 'Tarjeta'),
+        ('TRANSFERENCIA', 'Transferencia'),
+    ]
+    MODALIDADES_ENTREGA = [
+        ('ENVIO', 'Envío'),
+        ('RECOGIDO', 'Recogido'),
+    ]
+
+    ESTADOS_ENTREGA = [
+        ('PENDIENTE', 'Pendiente'),
+        ('ENTREGADO', 'Entregado'),
+    ]
+
+    id_venta = models.AutoField(primary_key=True)
+    fecha = models.DateField(auto_now_add=True)
+    metodo_pago = models.CharField(max_length=200, choices=METODOS_PAGO)
+    direccion_entrega = models.CharField(max_length=200, null=True, blank=True)
+    modalidad_entrega = models.CharField(max_length=200, choices=MODALIDADES_ENTREGA)
+    estado_entrega = models.CharField(max_length=30, choices=ESTADOS_ENTREGA, default='PENDIENTE')
+    cliente = models.ForeignKey(Cliente, on_delete=models.RESTRICT, db_column='id_cliente')
+
+    class Meta:
+        db_table = 'ventas'
+
+class DetalleVenta(models.Model):
+    # La PK real de la tabla es compuesta (id_venta, id_producto). Django no
+    # soporta PK compuestas, así que marcamos esta tabla como no gestionada
+    # (la crea el SQL) e insertamos las filas con SQL crudo en la vista de
+    # ventas para respetar la PK compuesta. Para lectura por el ORM usamos
+    # 'producto' como primary_key nominal (no afecta a la BD real).
+    venta = models.ForeignKey(Venta, on_delete=models.CASCADE, db_column='id_venta', related_name='detalles')
+    producto = models.ForeignKey(Producto, on_delete=models.RESTRICT, db_column='id_producto', primary_key=True)
+    cantidad = models.IntegerField()
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'detalle_ventas'
+        unique_together = (('venta', 'producto'),)
+
 class Reposicion(models.Model):
     id_reposicion = models.AutoField(primary_key=True)
     fecha = models.DateField(auto_now_add=True)
@@ -104,3 +147,41 @@ class Cita(models.Model):
 
     class Meta:
         db_table = 'citas'
+
+
+# ==========================================
+# VISTAS (modelos de solo lectura, managed = False)
+# ==========================================
+class VVentaDetallada(models.Model):
+    """Mapea la vista v_ventas_detalladas (ventas con cliente y producto).
+
+    La vista no tiene una sola columna PK; se usa id_venta como clave para
+    Django, pero al ser solo lectura no afecta la integridad.
+    """
+    id_venta = models.IntegerField(primary_key=True)
+    fecha = models.DateField()
+    cliente = models.CharField(max_length=20)
+    metodo_pago = models.CharField(max_length=200)
+    modalidad_entrega = models.CharField(max_length=200)
+    producto = models.CharField(max_length=100)
+    cantidad = models.IntegerField()
+    precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+    subtotal = models.DecimalField(max_digits=20, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'v_ventas_detalladas'
+
+
+class VReporteProducto(models.Model):
+    """Mapea la vista v_reporte_productos (stock, unidades vendidas e ingresos)."""
+    id_producto = models.IntegerField(primary_key=True)
+    producto = models.CharField(max_length=100)
+    stock = models.IntegerField()
+    precio = models.DecimalField(max_digits=10, decimal_places=2)
+    unidades_vendidas = models.IntegerField()
+    ingresos = models.DecimalField(max_digits=20, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'v_reporte_productos'

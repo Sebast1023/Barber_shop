@@ -1,13 +1,13 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from .serializers import ServicioSerializer, BarberoSerializer, ProductoSerializer
+from .serializers import ServicioSerializer, BarberoSerializer, ProductoSerializer, VVentaDetalladaSerializer, VReporteProductoSerializer
 from rest_framework import status
 from .serializers import CitaSerializer
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Sum
 from django.core.mail import send_mail
 from django.conf import settings
-from .models import Usuario, Cliente, Barbero, Cita, Servicio, Recepcionista, Administrador, Producto, Reposicion
+from .models import Usuario, Cliente, Barbero, Cita, Servicio, Recepcionista, Administrador, Producto, Venta, DetalleVenta, Reposicion, VVentaDetallada, VReporteProducto
 from datetime import date
 
 @api_view(['GET'])
@@ -464,6 +464,55 @@ def crear_reposicion(request):
         return Response({"error": "Administrador no encontrado"}, status=status.HTTP_404_NOT_FOUND)
     except (KeyError, ValueError):
         return Response({"error": "Datos incompletos o inválidos."}, status=status.HTTP_400_BAD_REQUEST)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ==========================================================
+# REPORTES FINANCIEROS (Administración / Analista)
+# ==========================================================
+
+@api_view(['GET'])
+def reporte_general(request):
+    """
+    Reporte consolidado:
+    - v_reporte_productos: stock, unidades vendidas e ingresos por producto.
+    - v_ventas_detalladas: detalle de ventas (filtrable por mes/año).
+    - total de citas en estado 'ATENDIDA' filtrado por mes/año.
+
+    Filtros opcionales: ?mes=<1-12> & anio=<YYYY> (por defecto el mes actual).
+    """
+    hoy = date.today()
+    try:
+        mes = int(request.GET.get('mes', hoy.month))
+        anio = int(request.GET.get('anio', hoy.year))
+
+        # Reporte de productos (acumulado global de la vista)
+        reporte_productos = VReporteProducto.objects.all().order_by('producto')
+
+        # Ventas detalladas del mes/año seleccionado
+        ventas_detalladas = VVentaDetallada.objects.filter(
+            fecha__year=anio, fecha__month=mes
+        ).order_by('-fecha', 'id_venta')
+
+        # Total de citas ATENDIDA del mes/año
+        total_atendidas = Cita.objects.filter(
+            estado='ATENDIDA', fecha__year=anio, fecha__month=mes
+        ).count()
+
+        # Ingresos totales por ventas del mes/año
+        ingresos_ventas = DetalleVenta.objects.filter(
+            venta__fecha__year=anio, venta__fecha__month=mes
+        ).aggregate(total=Sum(F('cantidad') * F('precio_unitario')))['total'] or 0
+
+        return Response({
+            "mes": mes,
+            "anio": anio,
+            "total_citas_atendidas": total_atendidas,
+            "ingresos_ventas": float(ingresos_ventas),
+            "reporte_productos": VReporteProductoSerializer(reporte_productos, many=True).data,
+            "ventas_detalladas": VVentaDetalladaSerializer(ventas_detalladas, many=True).data,
+        }, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
