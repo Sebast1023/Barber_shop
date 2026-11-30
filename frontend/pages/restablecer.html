@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restablecer contraseña | Barbería</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/auth.css">
+</head>
+
+<body>
+
+    <main class="auth-page">
+
+        <section class="auth-card">
+
+            <a href="../index.html" class="auth-logo">
+                <img src="../img/Logo.jpg" alt="Logo de la barbería">
+            </a>
+
+            <div class="auth-header">
+                <p>NUEVA CONTRASEÑA</p>
+                <h1>Restablece tu contraseña</h1>
+                <span>Escribe tu nueva contraseña para recuperar el acceso a tu cuenta.</span>
+            </div>
+
+            <form id="resetForm">
+
+                <div class="form-group">
+                    <label for="newPassword">Nueva contraseña</label>
+                    <input type="password" id="newPassword" placeholder="Mínimo 6 caracteres" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmNewPassword">Confirmar contraseña</label>
+                    <input type="password" id="confirmNewPassword" placeholder="Repite la contraseña" required>
+                </div>
+
+                <button type="submit" class="auth-button">
+                    Guardar contraseña
+                </button>
+
+            </form>
+
+            <div class="auth-footer">
+                <a href="login.html">← Volver al inicio de sesión</a>
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="../js/auth.js"></script>
+
+</body>
+
+</html>

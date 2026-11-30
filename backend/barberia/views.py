@@ -7,6 +7,10 @@ from django.db import transaction
 from django.db.models import F, Sum
 from django.core.mail import send_mail
 from django.conf import settings
+from .models import Usuario, Cliente, Barbero, Cita, Servicio
+from django.utils import timezone
+from datetime import date, timedelta
+import secrets
 from .models import Usuario, Cliente, Barbero, Cita, Servicio, Recepcionista, Administrador, Producto, Venta, DetalleVenta, Reposicion, VVentaDetallada, VReporteProducto
 from datetime import date
 
@@ -326,6 +330,95 @@ def historial_barbero(request, barbero_id):
         }, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    
+# ==========================================================
+# RECUPERACIÓN DE CONTRASEÑA
+# ==========================================================
+
+@api_view(['POST'])
+def solicitar_recuperacion(request):
+    """
+    Paso 1: el usuario ingresa su correo. Si existe, generamos un token
+    temporal (válido 1 hora) y le enviamos por correo un enlace para
+    restablecer la contraseña.
+
+    Por seguridad, la respuesta es la misma exista o no el correo, para no
+    revelar qué correos están registrados.
+    """
+    correo = (request.data.get('correo') or '').strip()
+    mensaje_generico = {
+        "mensaje": "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña."
+    }
+
+    if not correo:
+        return Response({"error": "Debes indicar un correo."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        usuario = Usuario.objects.get(correo=correo)
+    except Usuario.DoesNotExist:
+        # No revelamos que el correo no existe.
+        return Response(mensaje_generico, status=status.HTTP_200_OK)
+
+    # Generamos token seguro y su expiración
+    token = secrets.token_urlsafe(32)
+    usuario.reset_token = token
+    usuario.reset_token_expira = timezone.now() + timedelta(hours=1)
+    usuario.save()
+
+    base_url = getattr(settings, 'FRONTEND_BASE_URL', 'http://127.0.0.1:5500/frontend')
+    enlace = f"{base_url}/pages/restablecer.html?token={token}"
+
+    try:
+        send_mail(
+            subject='Recuperación de contraseña | BarberShop The Gentleman\'s',
+            message=(
+                "Recibimos una solicitud para restablecer tu contraseña.\n\n"
+                f"Abre este enlace para crear una nueva contraseña (válido 1 hora):\n{enlace}\n\n"
+                "Si no solicitaste esto, ignora este mensaje."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[correo],
+            fail_silently=False,
+        )
+    except Exception as error_correo:
+        # No rompemos el flujo; registramos el error en consola.
+        print(f"No se pudo enviar el correo de recuperación: {error_correo}")
+
+    return Response(mensaje_generico, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+def restablecer_contrasena(request):
+    """
+    Paso 2: el usuario llega con el token del enlace y envía la nueva
+    contraseña. Validamos el token y su expiración, y actualizamos.
+    Espera: { "token": "...", "contrasena": "..." }
+    """
+    token = (request.data.get('token') or '').strip()
+    nueva = (request.data.get('contrasena') or '').strip()
+
+    if not token or not nueva:
+        return Response({"error": "Faltan datos (token o contraseña)."}, status=status.HTTP_400_BAD_REQUEST)
+
+    if len(nueva) < 6:
+        return Response({"error": "La contraseña debe tener al menos 6 caracteres."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        usuario = Usuario.objects.get(reset_token=token)
+    except Usuario.DoesNotExist:
+        return Response({"error": "El enlace no es válido."}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Validamos expiración
+    if not usuario.reset_token_expira or usuario.reset_token_expira < timezone.now():
+        return Response({"error": "El enlace ha expirado. Solicita uno nuevo."}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Actualizamos la contraseña y limpiamos el token (un solo uso)
+    usuario.contrasena = nueva
+    usuario.reset_token = None
+    usuario.reset_token_expira = None
+    usuario.save()
+
+    return Response({"mensaje": "Contraseña actualizada. Ya puedes iniciar sesión."}, status=status.HTTP_200_OK)
 
 
 # ==========================================================
