@@ -1,7 +1,95 @@
 document.addEventListener("DOMContentLoaded", () => {
     verificarSesionNavbar();
     cargarPerfil();
+    cargarHistorialCompras();
 });
+
+// ===============================
+// ETIQUETAS AMIGABLES
+// ===============================
+function etiquetaModalidad(modalidad) {
+    if (modalidad === "RECOGIDO") return "🏪 Retiro en tienda";
+    if (modalidad === "ENVIO") return "🚚 Envío a domicilio";
+    return modalidad;
+}
+
+function etiquetaEstadoEntrega(estado) {
+    if (estado === "ENTREGADO") return { texto: "Entregado", color: "#4caf50" };
+    return { texto: "Pendiente", color: "#cda45e" };
+}
+
+// ===============================
+// HISTORIAL DE COMPRAS DE PRODUCTOS
+// ===============================
+async function cargarHistorialCompras() {
+    const clienteId = localStorage.getItem("cliente_id");
+    const cont = document.getElementById("historial-compras");
+    if (!clienteId || !cont) return;
+
+    try {
+        const response = await fetch(`http://127.0.0.1:8000/api/ventas/cliente/${clienteId}/`);
+        const items = await response.json();
+
+        if (!response.ok) {
+            cont.innerHTML = "<p style='color:#dc3545;'>No se pudo cargar el historial de compras.</p>";
+            return;
+        }
+
+        if (!items.length) {
+            cont.innerHTML = "<p style='color:#666;'>Aún no tienes compras registradas.</p>";
+            return;
+        }
+
+        // Agrupamos las líneas de v_ventas_detalladas por id_venta
+        const ventas = {};
+        items.forEach(it => {
+            if (!ventas[it.id_venta]) {
+                ventas[it.id_venta] = {
+                    id_venta: it.id_venta,
+                    fecha: it.fecha,
+                    metodo_pago: it.metodo_pago,
+                    modalidad_entrega: it.modalidad_entrega,
+                    estado_entrega: it.estado_entrega || "PENDIENTE",
+                    lineas: [],
+                    total: 0,
+                };
+            }
+            ventas[it.id_venta].lineas.push(it);
+            ventas[it.id_venta].total += parseFloat(it.subtotal);
+        });
+
+        cont.innerHTML = "";
+        Object.values(ventas)
+            .sort((a, b) => b.id_venta - a.id_venta)
+            .forEach(v => {
+                const totalFmt = parseInt(v.total).toLocaleString("es-CO");
+                const lineasHtml = v.lineas.map(l =>
+                    `<li style="color:#ccc; font-size:13px;">${l.producto} x${l.cantidad} — $${parseInt(l.subtotal).toLocaleString("es-CO")}</li>`
+                ).join("");
+
+                const modalidad = etiquetaModalidad(v.modalidad_entrega);
+                const estado = etiquetaEstadoEntrega(v.estado_entrega);
+
+                const bloque = document.createElement("div");
+                bloque.style.cssText = "border:1px solid #333; border-radius:8px; padding:14px; margin-bottom:12px; background:#1a1a1a;";
+                bloque.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <strong style="color:#fff;">Pedido #${v.id_venta}</strong>
+                        <span style="background:${estado.color}; color:#111; font-size:11px; font-weight:bold; padding:3px 10px; border-radius:12px;">${estado.texto}</span>
+                    </div>
+                    <ul style="margin:0 0 8px 18px; padding:0;">${lineasHtml}</ul>
+                    <div style="display:flex; justify-content:space-between; font-size:13px; flex-wrap:wrap; gap:6px;">
+                        <span style="color:#888;">${v.fecha} · ${v.metodo_pago} · ${modalidad}</span>
+                        <strong style="color:#cda45e;">Total: $${totalFmt}</strong>
+                    </div>
+                `;
+                cont.appendChild(bloque);
+            });
+    } catch (error) {
+        console.error("Error cargando historial de compras:", error);
+        cont.innerHTML = "<p style='color:#dc3545;'>Error de conexión al cargar compras.</p>";
+    }
+}
 
 // ===============================
 // 1. ACTUALIZAR EL NAVBAR (Cerrar sesión)

@@ -77,7 +77,22 @@ if (loginForm) {
                     localStorage.setItem("barbero_id", data.id);
                     localStorage.setItem("barbero_nombre", data.nombre);
                     window.location.href = "panel-barbero.html"; 
-                    
+
+                } else if (data.rol === 'RECEPCIONISTA') {
+                    localStorage.setItem("recepcionista_id", data.id);
+                    localStorage.setItem("recepcionista_nombre", data.nombre);
+                    window.location.href = "panel-recepcion.html";
+
+                } else if (data.rol === 'ADMIN') {
+                    localStorage.setItem("admin_id", data.id);
+                    localStorage.setItem("admin_nombre", data.nombre);
+                    window.location.href = "panel-admin.html";
+
+                } else if (data.rol === 'ANALISTA') {
+                    localStorage.setItem("analista_id", data.id);
+                    localStorage.setItem("analista_nombre", data.nombre);
+                    window.location.href = "panel-analista.html";
+
                 } else {
                     alert("Error: Tu usuario no tiene un rol asignado válido.");
                 }
@@ -92,7 +107,7 @@ if (loginForm) {
 }
 
 // ===============================
-// RECUPERAR CONTRASEÑA 
+// RECUPERAR CONTRASEÑA (Pendiente de lógica backend)
 // ===============================
 const recoverForm = document.querySelector("#recoverForm");
 if (recoverForm) {
