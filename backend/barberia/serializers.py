@@ -1,4 +1,11 @@
 # barberia/serializers.py
+"""Serializers de Django REST Framework.
+
+Convierten los modelos a JSON (y validan el JSON de entrada) para la API.
+Todos usan `ModelSerializer` con `fields = '__all__'`, por lo que exponen
+todos los campos del modelo. Los serializers cuyo nombre empieza por `V`
+corresponden a vistas de la base de datos y se usan solo para lectura.
+"""
 from rest_framework import serializers
 from .models import (
     Servicio, Barbero, Cita, Producto, Venta, DetalleVenta,

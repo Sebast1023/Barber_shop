@@ -1,3 +1,12 @@
+/**
+ * barbero.js — Panel del barbero.
+ *
+ * Protege la página (exige sesión de barbero), muestra las citas pendientes
+ * con botones para cerrarlas (ATENDIDA / NO ASISTIO) y un historial mensual
+ * navegable con un resumen de ingresos y asistencias.
+ */
+
+// Mes y año que se están visualizando en el historial (arrancan en el actual).
 const fechaActual = new Date();
 let mesSeleccionado = fechaActual.getMonth() + 1; // 1 - 12
 let anioSeleccionado = fechaActual.getFullYear();
@@ -10,6 +19,10 @@ document.addEventListener("DOMContentLoaded", () => {
     verificarSesionBarbero();
 });
 
+/**
+ * Verifica que haya sesión de barbero (si no, redirige al login), prepara el
+ * navbar con su nombre y el logout, y dispara la carga de citas e historial.
+ */
 async function verificarSesionBarbero() {
     const barberoId = localStorage.getItem("barbero_id");
     const barberoNombre = localStorage.getItem("barbero_nombre");
@@ -35,6 +48,11 @@ async function verificarSesionBarbero() {
     cargarHistorialBarbero(barberoId);
 }
 
+/**
+ * Carga y muestra las citas PENDIENTES del barbero, cada una con botones para
+ * marcarla como atendida o como ausencia.
+ * @param {number|string} barberoId - Id del barbero logueado.
+ */
 async function cargarCitasBarbero(barberoId) {
     const contenedor = document.getElementById("citas-barbero-list");
     if (!contenedor) return;
@@ -94,6 +112,12 @@ async function cargarCitasBarbero(barberoId) {
     }
 }
 
+/**
+ * Marca una cita como ATENDIDA o NO ASISTIO tras confirmar, y refresca la
+ * agenda y el historial.
+ * @param {number} idCita - Id de la cita a cerrar.
+ * @param {string} nuevoEstado - 'ATENDIDA' o 'NO ASISTIO'.
+ */
 async function actualizarEstadoCita(idCita, nuevoEstado) {
     const mensaje = nuevoEstado === 'ATENDIDA'
         ? "¿Confirmas que el cliente ya fue atendido?"
@@ -127,6 +151,11 @@ async function actualizarEstadoCita(idCita, nuevoEstado) {
     }
 }
 
+/**
+ * Conecta los botones de mes anterior/siguiente para navegar el historial,
+ * ajustando el cambio de año al cruzar diciembre/enero.
+ * @param {number|string} barberoId - Id del barbero logueado.
+ */
 function configurarNavegacionMeses(barberoId) {
     const btnAnterior = document.getElementById("btn-mes-anterior");
     const btnSiguiente = document.getElementById("btn-mes-siguiente");
@@ -154,6 +183,11 @@ function configurarNavegacionMeses(barberoId) {
     }
 }
 
+/**
+ * Carga el historial mensual del barbero (según mes/año seleccionados),
+ * actualiza las tarjetas de resumen y lista las citas ya cerradas.
+ * @param {number|string} barberoId - Id del barbero logueado.
+ */
 async function cargarHistorialBarbero(barberoId) {
     const labelMes = document.getElementById("mes-actual-label");
     const contenedor = document.getElementById("historial-barbero-list");

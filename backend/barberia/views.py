@@ -1,3 +1,15 @@
+"""Vistas de la API REST de la barbería.
+
+Cada función decorada con `@api_view` es un endpoint. Agrupan la lógica por
+área: autenticación, citas, perfiles, recepción, productos, servicios,
+reposiciones, ventas, empleados, reportes y recuperación de contraseña.
+
+Las operaciones que tocan varias tablas (ventas, reposiciones, alta/baja de
+empleados) se envuelven en `transaction.atomic()` para que queden
+consistentes: o se guardan todos los cambios o ninguno. Donde hay riesgo de
+condiciones de carrera sobre el stock se usa `select_for_update()` para
+bloquear la fila del producto.
+"""
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .serializers import (
@@ -22,18 +34,26 @@ import secrets
 
 @api_view(['GET'])
 def listar_servicios(request):
+    """Devuelve el catálogo completo de servicios."""
     servicios = Servicio.objects.all()
     serializer = ServicioSerializer(servicios, many=True)
     return Response(serializer.data)
 
 @api_view(['GET'])
 def listar_barberos(request):
+    """Devuelve la lista completa de barberos."""
     barberos = Barbero.objects.all()
     serializer = BarberoSerializer(barberos, many=True)
     return Response(serializer.data)
 
 @api_view(['POST'])
 def crear_cita(request):
+    """Agenda una cita validando que el horario del barbero esté libre.
+
+    Rechaza la reserva si ya existe una cita activa (no cancelada) para ese
+    barbero en la misma fecha y hora. Sirve tanto para el cliente web como
+    para recepción (que puede enviar `id_recepcionista`).
+    """
     barbero_id = request.data.get('barbero')
     fecha = request.data.get('fecha')
     hora_inicio = request.data.get('hora_inicio')
@@ -64,6 +84,12 @@ def crear_cita(request):
 
 @api_view(['GET'])
 def horas_ocupadas(request):
+    """Lista las horas ya reservadas de un barbero en una fecha.
+
+    Recibe `barbero_id` y `fecha` por querystring y devuelve la lista de
+    horas de inicio ocupadas (ignorando las citas canceladas), que el
+    frontend usa para deshabilitar esos horarios.
+    """
     barbero_id = request.GET.get('barbero_id')
     fecha = request.GET.get('fecha')
 
@@ -80,6 +106,12 @@ def horas_ocupadas(request):
 
 @api_view(['POST'])
 def registro_cliente(request):
+    """Registra un cliente nuevo con cuenta web.
+
+    Crea el usuario y el cliente en una transacción atómica y luego intenta
+    enviar un correo de bienvenida. Si el correo falla, el registro no se
+    revierte: solo se deja constancia del error en consola.
+    """
     data = request.data
     try:
         # 1. Guardar en la Base de Datos (Si algo falla aquí, no se guarda nada)
@@ -121,6 +153,13 @@ def registro_cliente(request):
 
 @api_view(['POST'])
 def login_general(request):
+    """Autentica a cualquier rol y devuelve sus datos de perfil.
+
+    Verifica correo y contraseña contra la tabla `usuarios` y, según el rol,
+    busca el perfil correspondiente (cliente, barbero, recepcionista, admin o
+    analista) para devolver su id y nombre. El frontend usa el rol para
+    redirigir al panel adecuado.
+    """
     data = request.data
     try:
         # Buscamos al usuario sea quien sea
@@ -190,6 +229,7 @@ def login_general(request):
 
 @api_view(['GET'])
 def listar_citas_cliente(request, cliente_id):
+    """Lista todas las citas de un cliente, de la más reciente a la más antigua."""
     try:
         # Filtramos las citas del cliente y las ordenamos por fecha (las más recientes primero)
         citas = Cita.objects.filter(cliente_id=cliente_id).order_by('-fecha', '-hora_inicio')
@@ -212,6 +252,7 @@ def listar_citas_cliente(request, cliente_id):
 
 @api_view(['PATCH'])
 def cancelar_cita(request, cita_id):
+    """Cancela una cita, solo si está en estado PENDIENTE."""
     try:
         cita = Cita.objects.get(pk=cita_id)
         
@@ -232,6 +273,7 @@ def cancelar_cita(request, cita_id):
 
 @api_view(['GET'])
 def obtener_perfil(request, cliente_id):
+    """Devuelve los datos de un cliente junto con su próxima cita pendiente."""
     try:
         cliente = Cliente.objects.get(pk=cliente_id)
         
@@ -260,6 +302,7 @@ def obtener_perfil(request, cliente_id):
 
 @api_view(['PATCH'])
 def actualizar_perfil(request, cliente_id):
+    """Actualiza el teléfono de un cliente (único campo editable desde el perfil)."""
     try:
         cliente = Cliente.objects.get(pk=cliente_id)
         
@@ -282,6 +325,7 @@ from .models import Barbero, Usuario
 
 @api_view(['GET'])
 def listar_citas_barbero(request, barbero_id):
+    """Lista las citas PENDIENTES asignadas a un barbero (su agenda del día)."""
     try:
         # Filtramos solo las citas que están PENDIENTES y asignadas a este barbero
         citas = Cita.objects.filter(barbero_id=barbero_id, estado='PENDIENTE').order_by('fecha', 'hora_inicio')
@@ -303,6 +347,11 @@ def listar_citas_barbero(request, barbero_id):
 
 @api_view(['PATCH'])
 def actualizar_estado_cita(request, cita_id):
+    """Cierra una cita marcándola como ATENDIDA o NO ASISTIO.
+
+    Solo permite esos dos estados finales y únicamente si la cita estaba
+    PENDIENTE. Lo usa el barbero al terminar de atender.
+    """
     try:
         cita = Cita.objects.get(pk=cita_id)
         nuevo_estado = request.data.get('estado', 'ATENDIDA')
@@ -326,6 +375,12 @@ from datetime import date
 
 @api_view(['GET'])
 def historial_barbero(request, barbero_id):
+    """Historial mensual de un barbero con un resumen de desempeño.
+
+    Filtra por mes y año (por defecto el mes actual) las citas ya cerradas
+    (ATENDIDA o NO ASISTIO) y calcula el total de ingresos, cuántas atendió y
+    cuántas fueron ausencias.
+    """
     hoy = date.today()
     try:
         mes = int(request.GET.get('mes', hoy.month))
@@ -1088,3 +1143,74 @@ def restablecer_contrasena(request):
     usuario.save()
 
     return Response({"mensaje": "Contraseña actualizada. Ya puedes iniciar sesión."}, status=status.HTTP_200_OK)
+
+
+# ==========================================================
+# CONSULTAS CON SUBCONSULTAS (SQL)
+# ==========================================================
+# Estos dos endpoints exponen consultas que usan subconsultas (las mismas de
+# la sección 5 del script Barber_shop.sql). Se escriben con SQL crudo para que
+# la subconsulta quede idéntica a la del script y sea fácil de verificar.
+
+@api_view(['GET'])
+def servicios_sobre_promedio(request):
+    """Servicios cuyo precio supera el promedio general de servicios.
+
+    Usa una subconsulta escalar en el WHERE:
+        WHERE precio > (SELECT AVG(precio) FROM servicios)
+    """
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id_servicio, nombre, precio "
+                "FROM servicios "
+                "WHERE precio > (SELECT AVG(precio) FROM servicios) "
+                "ORDER BY precio DESC"
+            )
+            filas = cursor.fetchall()
+
+        datos = [
+            {
+                "id_servicio": id_servicio,
+                "nombre": nombre,
+                "precio": float(precio),
+            }
+            for (id_servicio, nombre, precio) in filas
+        ]
+        return Response(datos, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET'])
+def clientes_sin_citas(request):
+    """Clientes registrados que nunca han agendado una cita.
+
+    Usa una subconsulta correlacionada con NOT EXISTS en el WHERE:
+        WHERE NOT EXISTS (SELECT 1 FROM citas ci WHERE ci.id_cliente = c.id_cliente)
+    Útil para que administración detecte clientes inactivos.
+    """
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT c.id_cliente, c.nombre, c.telefono, c.correo "
+                "FROM clientes c "
+                "WHERE NOT EXISTS ("
+                "    SELECT 1 FROM citas ci WHERE ci.id_cliente = c.id_cliente"
+                ") "
+                "ORDER BY c.nombre"
+            )
+            filas = cursor.fetchall()
+
+        datos = [
+            {
+                "id_cliente": id_cliente,
+                "nombre": nombre,
+                "telefono": telefono,
+                "correo": correo,
+            }
+            for (id_cliente, nombre, telefono, correo) in filas
+        ]
+        return Response(datos, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)

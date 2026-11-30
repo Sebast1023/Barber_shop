@@ -1,9 +1,18 @@
+/**
+ * tienda.js — Tienda online del cliente.
+ *
+ * Muestra el catálogo de productos disponibles, gestiona un carrito con
+ * control de stock y permite confirmar la compra eligiendo modalidad de
+ * entrega (envío o recogido) y método de pago. Requiere sesión de cliente.
+ */
+
 // ===============================
 // TIENDA / CATÁLOGO Y CARRITO (clientes)
 // ===============================
 const API = "http://127.0.0.1:8000/api";
 
-let carrito = []; // [{ id_producto, nombre, precio, cantidad, stock }]
+// Carrito de compra del cliente: [{ id_producto, nombre, precio, cantidad, stock }]
+let carrito = [];
 
 document.addEventListener("DOMContentLoaded", () => {
     const clienteId = localStorage.getItem("cliente_id");
@@ -23,6 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btn-confirmar").addEventListener("click", confirmarCompra);
 });
 
+/** Carga los productos disponibles y los muestra como tarjetas con botón de agregar. */
 async function cargarCatalogo() {
     const cont = document.getElementById("catalogo");
     try {
@@ -58,6 +68,14 @@ async function cargarCatalogo() {
     }
 }
 
+/**
+ * Agrega una unidad del producto al carrito (o suma si ya estaba), validando
+ * que no se supere el stock disponible.
+ * @param {number} id_producto
+ * @param {string} nombre
+ * @param {number} precio
+ * @param {number} stock
+ */
 function agregarAlCarrito(id_producto, nombre, precio, stock) {
     const existente = carrito.find(i => i.id_producto === id_producto);
     const nuevaCantidad = (existente ? existente.cantidad : 0) + 1;
@@ -76,6 +94,12 @@ function agregarAlCarrito(id_producto, nombre, precio, stock) {
     renderCarrito();
 }
 
+/**
+ * Suma o resta unidades a un ítem del carrito. Si llega a 0 lo elimina, y no
+ * permite pasar del stock disponible.
+ * @param {number} idx - Posición del ítem en el carrito.
+ * @param {number} delta - +1 o -1.
+ */
 function cambiarCantidad(idx, delta) {
     const item = carrito[idx];
     const nueva = item.cantidad + delta;
@@ -90,6 +114,7 @@ function cambiarCantidad(idx, delta) {
     renderCarrito();
 }
 
+/** Redibuja el carrito (con controles de cantidad) y recalcula el total. */
 function renderCarrito() {
     const cont = document.getElementById("carrito-list");
     cont.innerHTML = "";
@@ -124,6 +149,11 @@ function renderCarrito() {
     document.getElementById("total").textContent = "Total: $" + total.toLocaleString("es-CO");
 }
 
+/**
+ * Confirma la compra: valida el carrito y la dirección (si es envío), envía
+ * la venta a la API, vacía el carrito y refresca el catálogo con el stock
+ * actualizado.
+ */
 async function confirmarCompra() {
     const clienteId = localStorage.getItem("cliente_id");
     const modalidad = document.getElementById("modalidad").value;

@@ -1,3 +1,13 @@
+/**
+ * auth.js — Autenticación del cliente.
+ *
+ * Maneja los formularios de registro, inicio de sesión, solicitud de
+ * recuperación y restablecimiento de contraseña. Cada bloque se activa solo
+ * si el formulario correspondiente existe en la página actual. Tras un login
+ * exitoso guarda el id y el nombre del rol en localStorage y redirige al
+ * panel correspondiente.
+ */
+
 // ===============================
 // REGISTRO
 // ===============================
