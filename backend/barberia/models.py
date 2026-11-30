@@ -155,6 +155,31 @@ class Cita(models.Model):
 # ==========================================
 # VISTAS (modelos de solo lectura, managed = False)
 # ==========================================
+
+class VProductoDisponible(models.Model):
+    """Mapea la vista v_productos_disponibles (productos con stock > 0)."""
+    id_producto = models.IntegerField(primary_key=True)
+    nombre = models.CharField(max_length=100)
+    descripcion = models.CharField(max_length=200, null=True, blank=True)
+    stock = models.IntegerField()
+    precio = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        managed = False
+        db_table = 'v_productos_disponibles'
+
+
+class VClientePublico(models.Model):
+    """Mapea la vista v_clientes_publico (datos públicos de clientes)."""
+    id_cliente = models.IntegerField(primary_key=True)
+    nombre = models.CharField(max_length=20)
+    fecha_registro = models.DateField()
+
+    class Meta:
+        managed = False
+        db_table = 'v_clientes_publico'
+
+
 class VVentaDetallada(models.Model):
     """Mapea la vista v_ventas_detalladas (ventas con cliente y producto).
 

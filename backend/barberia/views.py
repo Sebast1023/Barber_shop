@@ -1,18 +1,24 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from .serializers import ServicioSerializer, BarberoSerializer, ProductoSerializer, VVentaDetalladaSerializer, VReporteProductoSerializer
+from .serializers import (
+    ServicioSerializer, BarberoSerializer, CitaSerializer,
+    ProductoSerializer, VProductoDisponibleSerializer,
+    VClientePublicoSerializer, VVentaDetalladaSerializer,
+    VReporteProductoSerializer,
+)
 from rest_framework import status
-from .serializers import CitaSerializer
-from django.db import transaction
+from django.db import transaction, connection
 from django.db.models import F, Sum
 from django.core.mail import send_mail
 from django.conf import settings
-from .models import Usuario, Cliente, Barbero, Cita, Servicio
+from .models import (
+    Usuario, Cliente, Barbero, Cita, Servicio, Recepcionista,
+    Administrador, Producto, Venta, DetalleVenta, Reposicion,
+    VProductoDisponible, VClientePublico, VVentaDetallada, VReporteProducto,
+)
 from django.utils import timezone
 from datetime import date, timedelta
 import secrets
-from .models import Usuario, Cliente, Barbero, Cita, Servicio, Recepcionista, Administrador, Producto, Venta, DetalleVenta, Reposicion, VVentaDetallada, VReporteProducto
-from datetime import date
 
 @api_view(['GET'])
 def listar_servicios(request):
@@ -46,6 +52,8 @@ def crear_cita(request):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+    # Si la cita se crea desde recepción, viene id_recepcionista.
+    # El CitaSerializer acepta el campo id_recepcionista (entero opcional) directamente.
     serializer = CitaSerializer(data=request.data)
     if serializer.is_valid():
         serializer.save()
@@ -135,12 +143,47 @@ def login_general(request):
                 "id": barbero.pk,
                 "nombre": barbero.nombre
             }, status=status.HTTP_200_OK)
-            
+
+        # Si es un RECEPCIONISTA, buscamos sus datos en la tabla recepcionistas
+        elif usuario.rol == 'RECEPCIONISTA':
+            recepcionista = Recepcionista.objects.get(usuario=usuario)
+            return Response({
+                "rol": "RECEPCIONISTA",
+                "id": recepcionista.pk,
+                "nombre": recepcionista.nombre
+            }, status=status.HTTP_200_OK)
+
+        # Si es ADMIN / ADMINISTRADOR, buscamos sus datos en la tabla administradores
+        elif usuario.rol in ('ADMIN', 'ADMINISTRADOR'):
+            administrador = Administrador.objects.get(usuario=usuario)
+            return Response({
+                "rol": "ADMIN",
+                "id": administrador.pk,
+                "nombre": administrador.nombre
+            }, status=status.HTTP_200_OK)
+
+        # Si es ANALISTA, lo autenticamos para el acceso a reportes.
+        # No tiene tabla de perfil propia, así que devolvemos datos del usuario.
+        elif usuario.rol == 'ANALISTA':
+            return Response({
+                "rol": "ANALISTA",
+                "id": usuario.pk,
+                "nombre": usuario.correo
+            }, status=status.HTTP_200_OK)
+
         else:
             return Response({"error": "Rol de usuario no válido."}, status=status.HTTP_403_FORBIDDEN)
-            
+
     except Usuario.DoesNotExist:
         return Response({"error": "Correo o contraseña incorrectos."}, status=status.HTTP_401_UNAUTHORIZED)
+    except Cliente.DoesNotExist:
+        return Response({"error": "No se encontró el perfil de cliente asociado."}, status=status.HTTP_404_NOT_FOUND)
+    except Barbero.DoesNotExist:
+        return Response({"error": "No se encontró el perfil de barbero asociado."}, status=status.HTTP_404_NOT_FOUND)
+    except Recepcionista.DoesNotExist:
+        return Response({"error": "No se encontró el perfil de recepcionista asociado."}, status=status.HTTP_404_NOT_FOUND)
+    except Administrador.DoesNotExist:
+        return Response({"error": "No se encontró el perfil de administrador asociado."}, status=status.HTTP_404_NOT_FOUND)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -330,95 +373,90 @@ def historial_barbero(request, barbero_id):
         }, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-    
+
+
 # ==========================================================
-# RECUPERACIÓN DE CONTRASEÑA
+# API DE RECEPCIÓN: AGENDA GLOBAL Y CLIENTES PRESENCIALES
 # ==========================================================
+
+@api_view(['GET'])
+def listar_todas_citas(request):
+    """
+    Tablero general del día para recepción.
+    Filtros opcionales por querystring: ?fecha=YYYY-MM-DD & barbero_id=<id>
+    """
+    try:
+        citas = Cita.objects.select_related('cliente', 'barbero', 'servicio')
+
+        fecha = request.GET.get('fecha')
+        barbero_id = request.GET.get('barbero_id')
+
+        if fecha:
+            citas = citas.filter(fecha=fecha)
+        if barbero_id:
+            citas = citas.filter(barbero_id=barbero_id)
+
+        citas = citas.order_by('fecha', 'hora_inicio')
+
+        datos = []
+        for cita in citas:
+            datos.append({
+                "id_cita": cita.pk,
+                "fecha": cita.fecha,
+                "hora_inicio": f"{cita.hora_inicio}:00",
+                "estado": cita.estado,
+                "cliente": cita.cliente.nombre,
+                "barbero": cita.barbero.nombre,
+                "barbero_id": cita.barbero_id,
+                "servicio": cita.servicio.nombre,
+                "precio": cita.servicio.precio,
+            })
+
+        return Response(datos, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET'])
+def listar_clientes_publico(request):
+    """
+    Lista de clientes para autocompletar en el mostrador (vista v_clientes_publico).
+    Filtro opcional: ?q=<texto> para buscar por nombre.
+    """
+    try:
+        clientes = VClientePublico.objects.all().order_by('nombre')
+        q = request.GET.get('q')
+        if q:
+            clientes = clientes.filter(nombre__icontains=q)
+
+        serializer = VClientePublicoSerializer(clientes, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
 
 @api_view(['POST'])
-def solicitar_recuperacion(request):
+def registrar_cliente_presencial(request):
     """
-    Paso 1: el usuario ingresa su correo. Si existe, generamos un token
-    temporal (válido 1 hora) y le enviamos por correo un enlace para
-    restablecer la contraseña.
-
-    Por seguridad, la respuesta es la misma exista o no el correo, para no
-    revelar qué correos están registrados.
+    Registra un cliente nuevo desde recepción, sin cuenta web (id_usuario = NULL).
     """
-    correo = (request.data.get('correo') or '').strip()
-    mensaje_generico = {
-        "mensaje": "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña."
-    }
-
-    if not correo:
-        return Response({"error": "Debes indicar un correo."}, status=status.HTTP_400_BAD_REQUEST)
-
+    data = request.data
     try:
-        usuario = Usuario.objects.get(correo=correo)
-    except Usuario.DoesNotExist:
-        # No revelamos que el correo no existe.
-        return Response(mensaje_generico, status=status.HTTP_200_OK)
-
-    # Generamos token seguro y su expiración
-    token = secrets.token_urlsafe(32)
-    usuario.reset_token = token
-    usuario.reset_token_expira = timezone.now() + timedelta(hours=1)
-    usuario.save()
-
-    base_url = getattr(settings, 'FRONTEND_BASE_URL', 'http://127.0.0.1:5500/frontend')
-    enlace = f"{base_url}/pages/restablecer.html?token={token}"
-
-    try:
-        send_mail(
-            subject='Recuperación de contraseña | BarberShop The Gentleman\'s',
-            message=(
-                "Recibimos una solicitud para restablecer tu contraseña.\n\n"
-                f"Abre este enlace para crear una nueva contraseña (válido 1 hora):\n{enlace}\n\n"
-                "Si no solicitaste esto, ignora este mensaje."
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[correo],
-            fail_silently=False,
-        )
-    except Exception as error_correo:
-        # No rompemos el flujo; registramos el error en consola.
-        print(f"No se pudo enviar el correo de recuperación: {error_correo}")
-
-    return Response(mensaje_generico, status=status.HTTP_200_OK)
-
-
-@api_view(['POST'])
-def restablecer_contrasena(request):
-    """
-    Paso 2: el usuario llega con el token del enlace y envía la nueva
-    contraseña. Validamos el token y su expiración, y actualizamos.
-    Espera: { "token": "...", "contrasena": "..." }
-    """
-    token = (request.data.get('token') or '').strip()
-    nueva = (request.data.get('contrasena') or '').strip()
-
-    if not token or not nueva:
-        return Response({"error": "Faltan datos (token o contraseña)."}, status=status.HTTP_400_BAD_REQUEST)
-
-    if len(nueva) < 6:
-        return Response({"error": "La contraseña debe tener al menos 6 caracteres."}, status=status.HTTP_400_BAD_REQUEST)
-
-    try:
-        usuario = Usuario.objects.get(reset_token=token)
-    except Usuario.DoesNotExist:
-        return Response({"error": "El enlace no es válido."}, status=status.HTTP_400_BAD_REQUEST)
-
-    # Validamos expiración
-    if not usuario.reset_token_expira or usuario.reset_token_expira < timezone.now():
-        return Response({"error": "El enlace ha expirado. Solicita uno nuevo."}, status=status.HTTP_400_BAD_REQUEST)
-
-    # Actualizamos la contraseña y limpiamos el token (un solo uso)
-    usuario.contrasena = nueva
-    usuario.reset_token = None
-    usuario.reset_token_expira = None
-    usuario.save()
-
-    return Response({"mensaje": "Contraseña actualizada. Ya puedes iniciar sesión."}, status=status.HTTP_200_OK)
+        with transaction.atomic():
+            cliente = Cliente.objects.create(
+                nombre=data['nombre'],
+                cedula=data['cedula'],
+                telefono=data['telefono'],
+                correo=data['correo'],
+                usuario=None,
+            )
+        return Response({
+            "mensaje": "Cliente presencial registrado",
+            "id_cliente": cliente.pk,
+            "nombre": cliente.nombre,
+        }, status=status.HTTP_201_CREATED)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 # ==========================================================
@@ -561,55 +599,6 @@ def crear_reposicion(request):
 
 
 # ==========================================================
-# REPORTES FINANCIEROS (Administración / Analista)
-# ==========================================================
-
-@api_view(['GET'])
-def reporte_general(request):
-    """
-    Reporte consolidado:
-    - v_reporte_productos: stock, unidades vendidas e ingresos por producto.
-    - v_ventas_detalladas: detalle de ventas (filtrable por mes/año).
-    - total de citas en estado 'ATENDIDA' filtrado por mes/año.
-
-    Filtros opcionales: ?mes=<1-12> & anio=<YYYY> (por defecto el mes actual).
-    """
-    hoy = date.today()
-    try:
-        mes = int(request.GET.get('mes', hoy.month))
-        anio = int(request.GET.get('anio', hoy.year))
-
-        # Reporte de productos (acumulado global de la vista)
-        reporte_productos = VReporteProducto.objects.all().order_by('producto')
-
-        # Ventas detalladas del mes/año seleccionado
-        ventas_detalladas = VVentaDetallada.objects.filter(
-            fecha__year=anio, fecha__month=mes
-        ).order_by('-fecha', 'id_venta')
-
-        # Total de citas ATENDIDA del mes/año
-        total_atendidas = Cita.objects.filter(
-            estado='ATENDIDA', fecha__year=anio, fecha__month=mes
-        ).count()
-
-        # Ingresos totales por ventas del mes/año
-        ingresos_ventas = DetalleVenta.objects.filter(
-            venta__fecha__year=anio, venta__fecha__month=mes
-        ).aggregate(total=Sum(F('cantidad') * F('precio_unitario')))['total'] or 0
-
-        return Response({
-            "mes": mes,
-            "anio": anio,
-            "total_citas_atendidas": total_atendidas,
-            "ingresos_ventas": float(ingresos_ventas),
-            "reporte_productos": VReporteProductoSerializer(reporte_productos, many=True).data,
-            "ventas_detalladas": VVentaDetalladaSerializer(ventas_detalladas, many=True).data,
-        }, status=status.HTTP_200_OK)
-    except Exception as e:
-        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-
-
-# ==========================================================
 # CREAR CUENTA DE EMPLEADO (usuario + perfil) ATÓMICO
 # ==========================================================
 
@@ -661,90 +650,6 @@ def crear_empleado(request):
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-
-# ==========================================================
-# GESTIÓN DE EMPLEADOS: LISTAR Y DAR DE BAJA
-# ==========================================================
-
-@api_view(['GET'])
-def listar_empleados(request):
-    """
-    Lista barberos y recepcionistas actuales para el panel de administración.
-    """
-    try:
-        barberos = [
-            {
-                "id": b.id_barbero,
-                "rol": "BARBERO",
-                "nombre": b.nombre,
-                "cedula": b.cedula,
-                "telefono": b.telefono,
-                "experiencia": b.experiencia,
-                "correo": b.usuario.correo if b.usuario_id else None,
-                "id_usuario": b.usuario_id,
-            }
-            for b in Barbero.objects.select_related('usuario').order_by('nombre')
-        ]
-
-        recepcionistas = [
-            {
-                "id": r.id_recepcionista,
-                "rol": "RECEPCIONISTA",
-                "nombre": r.nombre,
-                "cedula": r.cedula,
-                "telefono": r.telefono,
-                "experiencia": None,
-                "correo": r.usuario.correo if r.usuario_id else None,
-                "id_usuario": r.usuario_id,
-            }
-            for r in Recepcionista.objects.select_related('usuario').order_by('nombre')
-        ]
-
-        return Response({
-            "barberos": barberos,
-            "recepcionistas": recepcionistas,
-        }, status=status.HTTP_200_OK)
-    except Exception as e:
-        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-
-
-@api_view(['DELETE'])
-def eliminar_empleado(request, rol, empleado_id):
-    """
-    Da de baja a un empleado (barbero o recepcionista) y su usuario asociado,
-    en una sola transacción.
-    rol: 'barbero' | 'recepcionista'
-    """
-    rol = (rol or '').lower()
-    try:
-        with transaction.atomic():
-            if rol == 'barbero':
-                empleado = Barbero.objects.select_related('usuario').get(pk=empleado_id)
-            elif rol == 'recepcionista':
-                empleado = Recepcionista.objects.select_related('usuario').get(pk=empleado_id)
-            else:
-                return Response({"error": "Rol inválido. Use 'barbero' o 'recepcionista'."},
-                                status=status.HTTP_400_BAD_REQUEST)
-
-            usuario = empleado.usuario
-            # Al borrar el usuario, la FK ON DELETE CASCADE elimina el perfil;
-            # borramos explícitamente el perfil primero por seguridad.
-            empleado.delete()
-            if usuario:
-                usuario.delete()
-
-        return Response({"mensaje": f"{rol.capitalize()} eliminado."}, status=status.HTTP_200_OK)
-
-    except Barbero.DoesNotExist:
-        return Response({"error": "Barbero no encontrado."}, status=status.HTTP_404_NOT_FOUND)
-    except Recepcionista.DoesNotExist:
-        return Response({"error": "Recepcionista no encontrado."}, status=status.HTTP_404_NOT_FOUND)
-    except Exception as e:
-        # Si el empleado tiene citas asociadas (RESTRICT), lo informamos con claridad.
-        return Response(
-            {"error": "No se puede eliminar: el empleado tiene registros asociados (ej. citas). Detalle: " + str(e)},
-            status=status.HTTP_400_BAD_REQUEST
-        )
 
 # ==========================================================
 # REGISTRO ATÓMICO DE VENTAS
@@ -871,3 +776,315 @@ def historial_ventas_cliente(request, cliente_id):
         return Response(datos, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ==========================================================
+# REPORTES FINANCIEROS (Administración / Analista)
+# ==========================================================
+
+@api_view(['GET'])
+def reporte_general(request):
+    """
+    Reporte consolidado:
+    - v_reporte_productos: stock, unidades vendidas e ingresos por producto.
+    - v_ventas_detalladas: detalle de ventas (filtrable por mes/año).
+    - total de citas en estado 'ATENDIDA' filtrado por mes/año.
+
+    Filtros opcionales: ?mes=<1-12> & anio=<YYYY> (por defecto el mes actual).
+    """
+    hoy = date.today()
+    try:
+        mes = int(request.GET.get('mes', hoy.month))
+        anio = int(request.GET.get('anio', hoy.year))
+
+        # Reporte de productos (acumulado global de la vista)
+        reporte_productos = VReporteProducto.objects.all().order_by('producto')
+
+        # Ventas detalladas del mes/año seleccionado
+        ventas_detalladas = VVentaDetallada.objects.filter(
+            fecha__year=anio, fecha__month=mes
+        ).order_by('-fecha', 'id_venta')
+
+        # Total de citas ATENDIDA del mes/año
+        total_atendidas = Cita.objects.filter(
+            estado='ATENDIDA', fecha__year=anio, fecha__month=mes
+        ).count()
+
+        # Ingresos totales por ventas del mes/año
+        ingresos_ventas = DetalleVenta.objects.filter(
+            venta__fecha__year=anio, venta__fecha__month=mes
+        ).aggregate(total=Sum(F('cantidad') * F('precio_unitario')))['total'] or 0
+
+        return Response({
+            "mes": mes,
+            "anio": anio,
+            "total_citas_atendidas": total_atendidas,
+            "ingresos_ventas": float(ingresos_ventas),
+            "reporte_productos": VReporteProductoSerializer(reporte_productos, many=True).data,
+            "ventas_detalladas": VVentaDetalladaSerializer(ventas_detalladas, many=True).data,
+        }, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ==========================================================
+# GESTIÓN DE EMPLEADOS: LISTAR Y DAR DE BAJA
+# ==========================================================
+
+@api_view(['GET'])
+def listar_empleados(request):
+    """
+    Lista barberos y recepcionistas actuales para el panel de administración.
+    """
+    try:
+        barberos = [
+            {
+                "id": b.id_barbero,
+                "rol": "BARBERO",
+                "nombre": b.nombre,
+                "cedula": b.cedula,
+                "telefono": b.telefono,
+                "experiencia": b.experiencia,
+                "correo": b.usuario.correo if b.usuario_id else None,
+                "id_usuario": b.usuario_id,
+            }
+            for b in Barbero.objects.select_related('usuario').order_by('nombre')
+        ]
+
+        recepcionistas = [
+            {
+                "id": r.id_recepcionista,
+                "rol": "RECEPCIONISTA",
+                "nombre": r.nombre,
+                "cedula": r.cedula,
+                "telefono": r.telefono,
+                "experiencia": None,
+                "correo": r.usuario.correo if r.usuario_id else None,
+                "id_usuario": r.usuario_id,
+            }
+            for r in Recepcionista.objects.select_related('usuario').order_by('nombre')
+        ]
+
+        return Response({
+            "barberos": barberos,
+            "recepcionistas": recepcionistas,
+        }, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['DELETE'])
+def eliminar_empleado(request, rol, empleado_id):
+    """
+    Da de baja a un empleado (barbero o recepcionista) y su usuario asociado,
+    en una sola transacción.
+    rol: 'barbero' | 'recepcionista'
+    """
+    rol = (rol or '').lower()
+    try:
+        with transaction.atomic():
+            if rol == 'barbero':
+                empleado = Barbero.objects.select_related('usuario').get(pk=empleado_id)
+            elif rol == 'recepcionista':
+                empleado = Recepcionista.objects.select_related('usuario').get(pk=empleado_id)
+            else:
+                return Response({"error": "Rol inválido. Use 'barbero' o 'recepcionista'."},
+                                status=status.HTTP_400_BAD_REQUEST)
+
+            usuario = empleado.usuario
+            # Al borrar el usuario, la FK ON DELETE CASCADE elimina el perfil;
+            # borramos explícitamente el perfil primero por seguridad.
+            empleado.delete()
+            if usuario:
+                usuario.delete()
+
+        return Response({"mensaje": f"{rol.capitalize()} eliminado."}, status=status.HTTP_200_OK)
+
+    except Barbero.DoesNotExist:
+        return Response({"error": "Barbero no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+    except Recepcionista.DoesNotExist:
+        return Response({"error": "Recepcionista no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+    except Exception as e:
+        # Si el empleado tiene citas asociadas (RESTRICT), lo informamos con claridad.
+        return Response(
+            {"error": "No se puede eliminar: el empleado tiene registros asociados (ej. citas). Detalle: " + str(e)},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+# ==========================================================
+# ENTREGA DE PEDIDOS EN TIENDA (RECOGIDO) — RECEPCIÓN
+# ==========================================================
+
+@api_view(['GET'])
+def listar_pedidos_recogido(request):
+    """
+    Lista los pedidos con modalidad RECOGIDO para el recepcionista.
+    Por defecto muestra los PENDIENTES; con ?estado=ENTREGADO o ?estado=TODOS
+    se pueden ver los demás.
+    """
+    try:
+        estado = (request.GET.get('estado') or 'PENDIENTE').upper()
+
+        ventas = Venta.objects.select_related('cliente').filter(modalidad_entrega='RECOGIDO')
+        if estado != 'TODOS':
+            ventas = ventas.filter(estado_entrega=estado)
+
+        ventas = ventas.order_by('estado_entrega', '-id_venta')
+
+        datos = []
+        for v in ventas:
+            # Traemos los ítems de la venta con SQL crudo (PK compuesta)
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT p.nombre, dv.cantidad, dv.precio_unitario "
+                    "FROM detalle_ventas dv JOIN productos p ON p.id_producto = dv.id_producto "
+                    "WHERE dv.id_venta = %s",
+                    [v.pk],
+                )
+                filas = cursor.fetchall()
+
+            items = []
+            total = 0
+            for nombre, cantidad, precio_unitario in filas:
+                subtotal = float(precio_unitario) * cantidad
+                total += subtotal
+                items.append({
+                    "producto": nombre,
+                    "cantidad": cantidad,
+                    "precio_unitario": float(precio_unitario),
+                    "subtotal": subtotal,
+                })
+
+            datos.append({
+                "id_venta": v.pk,
+                "fecha": v.fecha,
+                "cliente": v.cliente.nombre,
+                "metodo_pago": v.metodo_pago,
+                "estado_entrega": v.estado_entrega,
+                "total": total,
+                "items": items,
+            })
+
+        return Response(datos, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['PATCH'])
+def marcar_pedido_entregado(request, venta_id):
+    """
+    Marca un pedido RECOGIDO como ENTREGADO (lo hace el recepcionista cuando
+    el cliente pasa a recoger el producto en la barbería).
+    """
+    try:
+        venta = Venta.objects.get(pk=venta_id)
+
+        if venta.modalidad_entrega != 'RECOGIDO':
+            return Response({"error": "Solo los pedidos de tipo RECOGIDO se entregan en tienda."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        if venta.estado_entrega == 'ENTREGADO':
+            return Response({"error": "Este pedido ya fue entregado."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        venta.estado_entrega = 'ENTREGADO'
+        venta.save()
+
+        return Response({"mensaje": f"Pedido #{venta.pk} marcado como entregado."},
+                        status=status.HTTP_200_OK)
+
+    except Venta.DoesNotExist:
+        return Response({"error": "Pedido no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ==========================================================
+# RECUPERACIÓN DE CONTRASEÑA
+# ==========================================================
+
+@api_view(['POST'])
+def solicitar_recuperacion(request):
+    """
+    Paso 1: el usuario ingresa su correo. Si existe, generamos un token
+    temporal (válido 1 hora) y le enviamos por correo un enlace para
+    restablecer la contraseña.
+
+    Por seguridad, la respuesta es la misma exista o no el correo, para no
+    revelar qué correos están registrados.
+    """
+    correo = (request.data.get('correo') or '').strip()
+    mensaje_generico = {
+        "mensaje": "Si el correo está registrado, recibirás un enlace para restablecer tu contraseña."
+    }
+
+    if not correo:
+        return Response({"error": "Debes indicar un correo."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        usuario = Usuario.objects.get(correo=correo)
+    except Usuario.DoesNotExist:
+        # No revelamos que el correo no existe.
+        return Response(mensaje_generico, status=status.HTTP_200_OK)
+
+    # Generamos token seguro y su expiración
+    token = secrets.token_urlsafe(32)
+    usuario.reset_token = token
+    usuario.reset_token_expira = timezone.now() + timedelta(hours=1)
+    usuario.save()
+
+    base_url = getattr(settings, 'FRONTEND_BASE_URL', 'http://127.0.0.1:5500/frontend')
+    enlace = f"{base_url}/pages/restablecer.html?token={token}"
+
+    try:
+        send_mail(
+            subject='Recuperación de contraseña | BarberShop The Gentleman\'s',
+            message=(
+                "Recibimos una solicitud para restablecer tu contraseña.\n\n"
+                f"Abre este enlace para crear una nueva contraseña (válido 1 hora):\n{enlace}\n\n"
+                "Si no solicitaste esto, ignora este mensaje."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[correo],
+            fail_silently=False,
+        )
+    except Exception as error_correo:
+        # No rompemos el flujo; registramos el error en consola.
+        print(f"No se pudo enviar el correo de recuperación: {error_correo}")
+
+    return Response(mensaje_generico, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+def restablecer_contrasena(request):
+    """
+    Paso 2: el usuario llega con el token del enlace y envía la nueva
+    contraseña. Validamos el token y su expiración, y actualizamos.
+    Espera: { "token": "...", "contrasena": "..." }
+    """
+    token = (request.data.get('token') or '').strip()
+    nueva = (request.data.get('contrasena') or '').strip()
+
+    if not token or not nueva:
+        return Response({"error": "Faltan datos (token o contraseña)."}, status=status.HTTP_400_BAD_REQUEST)
+
+    if len(nueva) < 6:
+        return Response({"error": "La contraseña debe tener al menos 6 caracteres."}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        usuario = Usuario.objects.get(reset_token=token)
+    except Usuario.DoesNotExist:
+        return Response({"error": "El enlace no es válido."}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Validamos expiración
+    if not usuario.reset_token_expira or usuario.reset_token_expira < timezone.now():
+        return Response({"error": "El enlace ha expirado. Solicita uno nuevo."}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Actualizamos la contraseña y limpiamos el token (un solo uso)
+    usuario.contrasena = nueva
+    usuario.reset_token = None
+    usuario.reset_token_expira = None
+    usuario.save()
+
+    return Response({"mensaje": "Contraseña actualizada. Ya puedes iniciar sesión."}, status=status.HTTP_200_OK)

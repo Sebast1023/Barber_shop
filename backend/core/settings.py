@@ -128,23 +128,17 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
-        "OPTIONS": {
-            "host": "smtp.gmail.com",
-            "port": 587,
-            "use_tls": True,
-            "username": "barbershooop67@gmail.com",  # Reemplaza con tu correo
-            "password": "wygedwychsawsreq",        # Reemplaza con tu contraseña de aplicación sin espacios
-        }
-    }
-}
+# Configuración de correo (Django usa EMAIL_*, no MAILERS).
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = 'barbershooop67@gmail.com'       # correo remitente
+EMAIL_HOST_PASSWORD = 'wygedwychsawsreq'           # contraseña de aplicación (sin espacios)
 
-DEFAULT_FROM_EMAIL = 'barbershooop67@gmail.com' # El mismo de tu MAILERS
+DEFAULT_FROM_EMAIL = 'barbershooop67@gmail.com'
 
 # URL base del frontend, usada para construir el enlace de recuperación.
 FRONTEND_BASE_URL = 'http://127.0.0.1:5500/frontend'
 
 CORS_ALLOW_ALL_ORIGINS = True
-

@@ -36,6 +36,11 @@ urlpatterns = [
     path('api/citas/ocupadas/', views.horas_ocupadas, name='horas_ocupadas'),
     path('api/citas/barbero/<int:barbero_id>/historial/', views.historial_barbero, name='historial_barbero'),
 
+    # --- Recepción: agenda global y clientes presenciales ---
+    path('api/citas/todas/', views.listar_todas_citas, name='listar_todas_citas'),
+    path('api/clientes/publico/', views.listar_clientes_publico, name='listar_clientes_publico'),
+    path('api/clientes/presencial/', views.registrar_cliente_presencial, name='registrar_cliente_presencial'),
+
     # --- Productos (catálogo + CRUD) ---
     path('api/productos/', views.listar_productos, name='listar_productos'),
     path('api/productos/crear/', views.crear_producto, name='crear_producto'),
@@ -54,10 +59,12 @@ urlpatterns = [
     path('api/empleados/', views.listar_empleados, name='listar_empleados'),
     path('api/empleados/<str:rol>/<int:empleado_id>/', views.eliminar_empleado, name='eliminar_empleado'),
 
-    # --- Reportes ---
-    path('api/reportes/general/', views.reporte_general, name='reporte_general'),
-
     # --- Ventas ---
     path('api/ventas/', views.crear_venta, name='crear_venta'),
     path('api/ventas/cliente/<int:cliente_id>/', views.historial_ventas_cliente, name='historial_ventas_cliente'),
+    path('api/ventas/recogido/', views.listar_pedidos_recogido, name='listar_pedidos_recogido'),
+    path('api/ventas/<int:venta_id>/entregar/', views.marcar_pedido_entregado, name='marcar_pedido_entregado'),
+
+    # --- Reportes ---
+    path('api/reportes/general/', views.reporte_general, name='reporte_general'),
 ]

@@ -309,3 +309,62 @@ footer {
     }
 
 }
+
+
+/* ==============================
+   BOTONES DE ACCIÓN (paneles)
+   ============================== */
+
+.btn-action,
+.btn-add,
+.btn-save,
+.btn-danger {
+    border: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+    font-size: 14px;
+}
+
+/* Verde: agregar al carrito / agregar ítem */
+.btn-add {
+    background-color: #2e7d32;
+    color: #ffffff;
+}
+.btn-add:hover {
+    background-color: #388e3c;
+    transform: translateY(-1px);
+}
+
+/* Dorado sólido: guardar / acciones principales secundarias */
+.btn-save {
+    background-color: #cda45e;
+    color: #1a1a1a;
+}
+.btn-save:hover {
+    background-color: #e0b974;
+    transform: translateY(-1px);
+}
+
+/* Rojo: eliminar / quitar */
+.btn-danger {
+    background-color: #c62828;
+    color: #ffffff;
+}
+.btn-danger:hover {
+    background-color: #e53935;
+    transform: translateY(-1px);
+}
+
+/* Botón de "Editar/Gestionar" dentro de tarjetas oscuras */
+.btn-action {
+    background-color: #333333;
+    color: #ffffff;
+    border: 1px solid #cda45e;
+}
+.btn-action:hover {
+    background-color: #cda45e;
+    color: #1a1a1a;
+}
