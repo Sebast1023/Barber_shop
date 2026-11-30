@@ -871,4 +871,3 @@ def historial_ventas_cliente(request, cliente_id):
         return Response(datos, status=status.HTTP_200_OK)
     except Exception as e:
         return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
-

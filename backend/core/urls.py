@@ -61,4 +61,3 @@ urlpatterns = [
     path('api/ventas/', views.crear_venta, name='crear_venta'),
     path('api/ventas/cliente/<int:cliente_id>/', views.historial_ventas_cliente, name='historial_ventas_cliente'),
 ]
-
