@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Recepción | Barbería</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/citas.css">
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <header>
+        <nav class="navbar">
+            <a href="../index.html" class="logo">
+                <img src="../img/Logo.jpg" alt="Logo de la barbería">
+            </a>
+            <ul class="nav-links">
+                <li><a href="#" style="color: #cda45e;">Recepción</a></li>
+            </ul>
+            <div class="nav-buttons">
+                <span id="nombre-recepcion" style="color: #ccc; margin-right: 20px; font-size: 14px;">Hola</span>
+                <button id="btn-logout-recepcion" class="btn-secondary" style="cursor: pointer; background: transparent;">Cerrar sesión</button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="appointments-page">
+        <div class="appointments-header">
+            <p>MOSTRADOR</p>
+            <h1>Panel de Recepción</h1>
+            <span>Gestiona la agenda del día y registra ventas de productos.</span>
+        </div>
+
+        <div class="appointments-container">
+
+            <!-- =========================
+                 TABLERO DE AGENDA DEL DÍA
+                 ========================= -->
+            <section class="appointments-section">
+                <div class="section-heading" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
+                    <h2>Agenda del Día</h2>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <input type="date" id="filtro-fecha" style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                        <select id="filtro-barbero" style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                            <option value="">Todos los barberos</option>
+                        </select>
+                        <button id="btn-filtrar" class="btn-primary" style="cursor:pointer;">Filtrar</button>
+                    </div>
+                </div>
+
+                <div id="agenda-list">
+                    <p style="text-align:center; color:#ccc; margin-top:20px;">Cargando agenda...</p>
+                </div>
+            </section>
+
+            <!-- =========================
+                 AGENDAR CITA PRESENCIAL
+                 ========================= -->
+            <section class="appointments-section" style="margin-top:45px;">
+                <div class="section-heading"><h2>Agendar Cita Presencial</h2></div>
+
+                <form id="form-cita-presencial" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:15px; margin-top:15px;">
+                    <div>
+                        <label style="color:#aaa; font-size:13px;">Cliente existente</label>
+                        <select id="cita-cliente" style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                            <option value="">-- Seleccionar --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="color:#aaa; font-size:13px;">Barbero</label>
+                        <select id="cita-barbero" required style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;"></select>
+                    </div>
+                    <div>
+                        <label style="color:#aaa; font-size:13px;">Servicio</label>
+                        <select id="cita-servicio" required style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;"></select>
+                    </div>
+                    <div>
+                        <label style="color:#aaa; font-size:13px;">Fecha</label>
+                        <input type="date" id="cita-fecha" required style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    </div>
+                    <div>
+                        <label style="color:#aaa; font-size:13px;">Hora</label>
+                        <select id="cita-hora" required style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                            <option value="8">08:00</option>
+                            <option value="9">09:00</option>
+                            <option value="10">10:00</option>
+                            <option value="11">11:00</option>
+                            <option value="12">12:00</option>
+                            <option value="14">14:00</option>
+                            <option value="15">15:00</option>
+                            <option value="16">16:00</option>
+                            <option value="17">17:00</option>
+                            <option value="18">18:00</option>
+                            <option value="19">19:00</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button type="submit" class="btn-primary" style="width:100%; cursor:pointer;">Agendar</button>
+                    </div>
+                </form>
+
+                <!-- Crear cliente rápido (sin cuenta web) -->
+                <div style="margin-top:25px; padding-top:20px; border-top:1px solid #333;">
+                    <h3 style="color:#cda45e; font-size:16px;">Cliente nuevo (rápido, sin cuenta)</h3>
+                    <form id="form-cliente-rapido" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:12px; margin-top:12px;">
+                        <input type="text" id="nc-nombre" placeholder="Nombre" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                        <input type="text" id="nc-cedula" placeholder="Cédula" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                        <input type="text" id="nc-telefono" placeholder="Teléfono" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                        <input type="email" id="nc-correo" placeholder="Correo" required style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                        <button type="submit" class="btn-save">Registrar cliente</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- =========================
+                 CAJA / PUNTO DE VENTA
+                 ========================= -->
+            <section class="appointments-section" style="margin-top:45px;">
+                <div class="section-heading"><h2>Caja / Punto de Venta</h2></div>
+
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:15px; margin-top:15px;">
+                    <div>
+                        <label style="color:#aaa; font-size:13px;">Cliente</label>
+                        <select id="venta-cliente" style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                            <option value="">-- Seleccionar --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="color:#aaa; font-size:13px;">Método de pago</label>
+                        <select id="venta-pago" style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                            <option value="EFECTIVO">Efectivo</option>
+                            <option value="TARJETA">Tarjeta</option>
+                            <option value="TRANSFERENCIA">Transferencia</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="color:#aaa; font-size:13px;">Producto</label>
+                        <select id="venta-producto" style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;"></select>
+                    </div>
+                    <div>
+                        <label style="color:#aaa; font-size:13px;">Cantidad</label>
+                        <input type="number" id="venta-cantidad" min="1" value="1" style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button id="btn-agregar-item" class="btn-add" style="width:100%;">Agregar al carrito</button>
+                    </div>
+                </div>
+
+                <div id="venta-carrito" style="margin-top:20px;"></div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; flex-wrap:wrap; gap:15px;">
+                    <strong id="venta-total" style="color:#cda45e; font-size:20px;">Total: $0</strong>
+                    <button id="btn-cobrar" class="btn-primary" style="cursor:pointer;">Cobrar y entregar (RECOGIDO)</button>
+                </div>
+            </section>
+
+            <!-- =========================
+                 PEDIDOS PARA RECOGER (compras online)
+                 ========================= -->
+            <section class="appointments-section" style="margin-top:45px;">
+                <div class="section-heading" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
+                    <h2>Pedidos para Recoger</h2>
+                    <select id="filtro-estado-recogido" style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                        <option value="PENDIENTE">Pendientes</option>
+                        <option value="ENTREGADO">Entregados</option>
+                        <option value="TODOS">Todos</option>
+                    </select>
+                </div>
+                <p style="color:#888; font-size:13px; margin-top:8px;">Compras online que el cliente recoge en la barbería. Marca como entregado cuando el cliente pase por su producto.</p>
+
+                <div id="pedidos-recogido-list" style="margin-top:15px;">
+                    <p style="color:#ccc;">Cargando pedidos...</p>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script src="../js/recepcion.js"></script>
+</body>
+</html>
