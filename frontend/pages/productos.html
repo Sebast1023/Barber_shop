@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tienda | Barbería</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/citas.css">
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <header>
+        <nav class="navbar">
+            <a href="../index.html" class="logo">
+                <img src="../img/Logo.jpg" alt="Logo de la barbería">
+            </a>
+            <ul class="nav-links">
+                <li><a href="../index.html">Inicio</a></li>
+                <li><a href="../index.html#servicios">Servicios</a></li>
+                <li><a href="mis-citas.html">Mis citas</a></li>
+            </ul>
+            <div class="nav-buttons">
+                <a href="perfil.html" class="btn-login">Mi perfil</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="appointments-page">
+        <div class="appointments-header">
+            <p>TIENDA</p>
+            <h1>Productos</h1>
+            <span>Compra productos de cuidado y barbería.</span>
+        </div>
+
+        <div class="appointments-container" style="display:grid; grid-template-columns:2fr 1fr; gap:30px; align-items:start;">
+
+            <!-- CATÁLOGO -->
+            <section class="appointments-section">
+                <div class="section-heading"><h2>Catálogo</h2></div>
+                <div id="catalogo" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(200px,1fr)); gap:15px; margin-top:15px;">
+                    <p style="color:#ccc;">Cargando productos...</p>
+                </div>
+            </section>
+
+            <!-- CARRITO -->
+            <aside class="appointments-section" style="position:sticky; top:20px;">
+                <div class="section-heading"><h2>Carrito</h2></div>
+                <div id="carrito-list" style="margin-top:15px;"></div>
+
+                <div style="margin-top:20px; border-top:1px solid #333; padding-top:15px;">
+                    <label style="color:#aaa; font-size:13px;">Modalidad de entrega</label>
+                    <select id="modalidad" style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff; margin-bottom:12px;">
+                        <option value="RECOGIDO">Recoger en tienda</option>
+                        <option value="ENVIO">Envío a domicilio</option>
+                    </select>
+
+                    <div id="campo-direccion" style="display:none; margin-bottom:12px;">
+                        <label style="color:#aaa; font-size:13px;">Dirección de entrega</label>
+                        <input type="text" id="direccion" placeholder="Calle, número, ciudad" style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                    </div>
+
+                    <label style="color:#aaa; font-size:13px;">Método de pago</label>
+                    <select id="metodo-pago" style="width:100%; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff; margin-bottom:15px;">
+                        <option value="EFECTIVO">Efectivo</option>
+                        <option value="TARJETA">Tarjeta</option>
+                        <option value="TRANSFERENCIA">Transferencia</option>
+                    </select>
+
+                    <strong id="total" style="color:#cda45e; font-size:20px; display:block; margin-bottom:15px;">Total: $0</strong>
+                    <button id="btn-confirmar" class="btn-primary" style="width:100%; cursor:pointer;">Confirmar compra</button>
+                </div>
+            </aside>
+
+        </div>
+    </main>
+
+    <script src="../js/tienda.js"></script>
+</body>
+</html>

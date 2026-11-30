@@ -425,6 +425,25 @@ def restablecer_contrasena(request):
 # API DE PRODUCTOS
 # ==========================================================
 
+@api_view(['GET'])
+def listar_productos(request):
+    """
+    Catálogo de productos.
+    - Por defecto devuelve disponibles (stock > 0) desde v_productos_disponibles.
+    - Con ?todos=1 devuelve el listado completo (incluye agotados) para el administrador.
+    """
+    try:
+        if request.GET.get('todos') in ('1', 'true', 'True'):
+            productos = Producto.objects.all().order_by('nombre')
+            serializer = ProductoSerializer(productos, many=True)
+        else:
+            productos = VProductoDisponible.objects.all().order_by('nombre')
+            serializer = VProductoDisponibleSerializer(productos, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
 @api_view(['POST'])
 def crear_producto(request):
     """CRUD de productos: crear."""
@@ -449,26 +468,6 @@ def editar_producto(request, producto_id):
         return Response(serializer.data, status=status.HTTP_200_OK)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-
-@api_view(['DELETE'])
-def eliminar_producto(request, producto_id):
-    try:
-        producto = Producto.objects.get(pk=producto_id)
-        producto.delete()
-        return Response(
-            {"mensaje": "Producto eliminado"},
-            status=status.HTTP_200_OK
-        )
-    except Producto.DoesNotExist:
-        return Response(
-            {"error": "Producto no encontrado"},
-            status=status.HTTP_404_NOT_FOUND
-        )
-    except Exception as e:
-        return Response(
-            {"error": str(e)},
-            status=status.HTTP_400_BAD_REQUEST
-        )
 
 # ==========================================================
 # CRUD DE SERVICIOS (Administración)
@@ -746,3 +745,130 @@ def eliminar_empleado(request, rol, empleado_id):
             {"error": "No se puede eliminar: el empleado tiene registros asociados (ej. citas). Detalle: " + str(e)},
             status=status.HTTP_400_BAD_REQUEST
         )
+
+# ==========================================================
+# REGISTRO ATÓMICO DE VENTAS
+# ==========================================================
+
+@api_view(['POST'])
+def crear_venta(request):
+    """
+    Crea la cabecera en ventas y los ítems en detalle_ventas dentro de una
+    transacción atómica, descontando cantidad de productos.stock
+    (respetando CHECK stock >= 0).
+
+    Espera:
+    {
+      "id_cliente": int,
+      "metodo_pago": "EFECTIVO|TARJETA|TRANSFERENCIA",
+      "modalidad_entrega": "RECOGIDO|ENVIO",
+      "direccion_entrega": str|null,
+      "items": [ { "id_producto": int, "cantidad": int }, ... ]
+    }
+    """
+    data = request.data
+    try:
+        id_cliente = data['id_cliente']
+        metodo_pago = data['metodo_pago']
+        modalidad_entrega = data['modalidad_entrega']
+        direccion_entrega = data.get('direccion_entrega')
+        items = data.get('items', [])
+        # Estado de entrega: una venta de caja (recepción) se entrega en el acto,
+        # una compra online del cliente queda PENDIENTE hasta que la recoja.
+        estado_entrega = (data.get('estado_entrega') or 'PENDIENTE').upper()
+        if estado_entrega not in ('PENDIENTE', 'ENTREGADO'):
+            estado_entrega = 'PENDIENTE'
+
+        if not items:
+            return Response({"error": "La venta no tiene productos."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if modalidad_entrega == 'ENVIO' and not direccion_entrega:
+            return Response({"error": "La dirección de entrega es obligatoria para envíos."}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            cliente = Cliente.objects.get(pk=id_cliente)
+
+            venta = Venta.objects.create(
+                metodo_pago=metodo_pago,
+                modalidad_entrega=modalidad_entrega,
+                direccion_entrega=direccion_entrega,
+                estado_entrega=estado_entrega,
+                cliente=cliente,
+            )
+
+            total = 0
+            for item in items:
+                id_producto = item['id_producto']
+                cantidad = int(item['cantidad'])
+
+                if cantidad <= 0:
+                    raise ValueError("La cantidad de cada producto debe ser mayor a 0.")
+
+                producto = Producto.objects.select_for_update().get(pk=id_producto)
+
+                if producto.stock < cantidad:
+                    raise ValueError(f"Stock insuficiente para '{producto.nombre}' (disponible: {producto.stock}).")
+
+                precio_unitario = producto.precio
+
+                # La tabla detalle_ventas tiene PK compuesta (id_venta, id_producto),
+                # que el ORM no soporta; insertamos la fila con SQL crudo.
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "INSERT INTO detalle_ventas (id_venta, id_producto, cantidad, precio_unitario) "
+                        "VALUES (%s, %s, %s, %s)",
+                        [venta.pk, producto.pk, cantidad, precio_unitario],
+                    )
+
+                # Descuento atómico respetando el CHECK (stock >= 0)
+                producto.stock = F('stock') - cantidad
+                producto.save()
+
+                total += float(precio_unitario) * cantidad
+
+        return Response({
+            "mensaje": "Venta registrada",
+            "id_venta": venta.pk,
+            "total": total,
+        }, status=status.HTTP_201_CREATED)
+
+    except Cliente.DoesNotExist:
+        return Response({"error": "Cliente no encontrado"}, status=status.HTTP_404_NOT_FOUND)
+    except Producto.DoesNotExist:
+        return Response({"error": "Uno de los productos no existe."}, status=status.HTTP_404_NOT_FOUND)
+    except (KeyError, ValueError) as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET'])
+def historial_ventas_cliente(request, cliente_id):
+    """Historial de compras del cliente desde v_ventas_detalladas.
+
+    La vista no incluye el estado de entrega, así que lo añadimos a cada
+    línea consultándolo desde la tabla 'ventas'.
+    """
+    try:
+        ids_ventas = list(
+            Venta.objects.filter(cliente_id=cliente_id).values_list('id_venta', flat=True)
+        )
+
+        # Mapa id_venta -> estado_entrega para no repetir consultas
+        estados = {
+            v['id_venta']: v['estado_entrega']
+            for v in Venta.objects.filter(id_venta__in=ids_ventas).values('id_venta', 'estado_entrega')
+        }
+
+        ventas = VVentaDetallada.objects.filter(
+            id_venta__in=ids_ventas
+        ).order_by('-fecha', 'id_venta')
+
+        datos = VVentaDetalladaSerializer(ventas, many=True).data
+        for fila in datos:
+            fila['estado_entrega'] = estados.get(fila['id_venta'], 'PENDIENTE')
+
+        return Response(datos, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
