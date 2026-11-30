@@ -144,9 +144,9 @@ http://127.0.0.1:8000/
 
 El diagrama entidad-relación de la base de datos se encuentra en el repositorio:
 
-![Diagrama ER](frontend/img/Diagram.png)
+![Diagrama ER](docs/img/ERD_Barber_shop.png)
 
-> Archivo: `frontend/img/Diagram.png`
+> Archivo: `docs/img/ERD_Barber_shop.png`
 
 ---
 
