@@ -1,6 +1,16 @@
+/**
+ * agenda.js — Flujo de agendamiento de citas (cliente).
+ *
+ * Carga los servicios y barberos desde la API, deja elegir fecha y hora
+ * (consultando las horas ya ocupadas del barbero para deshabilitarlas), va
+ * armando el objeto `appointment` con la selección y, al confirmar, envía la
+ * cita a `POST /api/citas/crear/`.
+ */
+
 // ===============================
 // DATOS DE LA CITA
 // ===============================
+// Acumula la selección actual del usuario a medida que avanza por el flujo.
 let appointment = {
     service: null,
     servicio_id: null,
@@ -30,6 +40,10 @@ const barbersContainer = document.querySelector(".barber-options");
 // ===============================
 // 1. CARGAR SERVICIOS DESDE DJANGO
 // ===============================
+/**
+ * Pide los servicios a la API y pinta un botón por cada uno. Al hacer clic,
+ * marca el servicio como seleccionado y actualiza el resumen y el total.
+ */
 async function cargarServicios() {
     try {
         const response = await fetch('http://127.0.0.1:8000/api/servicios/');
@@ -70,6 +84,10 @@ async function cargarServicios() {
 // ===============================
 // 2. CARGAR BARBEROS DESDE DJANGO
 // ===============================
+/**
+ * Pide los barberos a la API y pinta un botón por cada uno (con sus
+ * iniciales como avatar). Al seleccionar uno, revisa su disponibilidad.
+ */
 async function cargarBarberos() {
     try {
         const response = await fetch('http://127.0.0.1:8000/api/barberos/');
@@ -114,6 +132,10 @@ document.addEventListener("DOMContentLoaded", () => {
 // ===============================
 // VERIFICAR SESIÓN EN EL NAVBAR
 // ===============================
+/**
+ * Si hay un cliente con sesión iniciada, reemplaza los botones del navbar por
+ * un saludo, el acceso al perfil y el botón de cerrar sesión.
+ */
 function verificarSesionNavbar() {
     const navButtons = document.querySelector(".nav-buttons");
     if (!navButtons) return;
@@ -141,6 +163,11 @@ function verificarSesionNavbar() {
 // ===============================
 // VERIFICAR DISPONIBILIDAD DE HORAS
 // ===============================
+/**
+ * Consulta las horas ocupadas del barbero en la fecha elegida y deshabilita
+ * esos botones de hora. Si la hora que el usuario tenía seleccionada quedó
+ * ocupada, la limpia del resumen. No hace nada si falta barbero o fecha.
+ */
 async function verificarDisponibilidad() {
     if (!appointment.barbero_id || !appointment.date) return;
 
@@ -214,6 +241,8 @@ timeOptions.forEach(option => {
 // ===============================
 // CONFIRMAR CITA (HACIA LA BD)
 // ===============================
+// Valida que la selección esté completa y que haya sesión, arma el JSON de la
+// cita (convirtiendo la hora "14:00" al entero 14) y lo envía a la API.
 confirmButton.addEventListener("click", async () => {
     // 1. Validar que todo esté lleno
     if (!appointment.servicio_id || !appointment.barbero_id || !appointment.date || !appointment.time) {

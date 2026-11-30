@@ -1,3 +1,11 @@
+/**
+ * reportes.js — Panel de analista (reportes).
+ *
+ * Genera un reporte financiero por mes y año: KPIs de ingresos y citas
+ * atendidas, una tabla de productos (stock, unidades vendidas e ingresos) y
+ * el detalle de ventas del periodo. Accesible para los roles ANALISTA y ADMIN.
+ */
+
 // ===============================
 // PANEL DE ANALISTA / REPORTES
 // ===============================
@@ -12,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
     verificarSesionAnalista();
 });
 
+/** Permite el acceso a ANALISTA o ADMIN; si no hay sesión, redirige al login. */
 function verificarSesionAnalista() {
     // Permitimos acceso a ANALISTA o ADMIN (el admin también ve reportes)
     const idAnalista = localStorage.getItem("analista_id");
@@ -35,6 +44,7 @@ function verificarSesionAnalista() {
     inicializar();
 }
 
+/** Llena el selector de meses, fija el mes/año actuales y genera el primer reporte. */
 function inicializar() {
     const hoy = new Date();
     const selMes = document.getElementById("filtro-mes");
@@ -51,6 +61,7 @@ function inicializar() {
     generarReporte();
 }
 
+/** Pide el reporte del mes/año seleccionados a la API y pinta KPIs y tablas. */
 async function generarReporte() {
     const mes = document.getElementById("filtro-mes").value;
     const anio = document.getElementById("filtro-anio").value;
@@ -77,6 +88,11 @@ async function generarReporte() {
     }
 }
 
+/**
+ * Crea una tabla con el encabezado dado y estilos del panel.
+ * @param {string[]} headers - Títulos de columna.
+ * @returns {HTMLTableElement} La tabla con su thead listo.
+ */
 function tablaBase(headers) {
     const tabla = document.createElement("table");
     tabla.style.cssText = "width:100%; border-collapse:collapse; color:#fff; font-size:14px;";
@@ -93,6 +109,12 @@ function tablaBase(headers) {
     return tabla;
 }
 
+/**
+ * Añade una celda (td) a una fila.
+ * @param {HTMLTableRowElement} tr - Fila destino.
+ * @param {*} valor - Contenido de la celda.
+ * @param {string} [extra] - CSS adicional opcional.
+ */
 function celda(tr, valor, extra = "") {
     const td = document.createElement("td");
     td.textContent = valor;
@@ -100,6 +122,7 @@ function celda(tr, valor, extra = "") {
     tr.appendChild(td);
 }
 
+/** Pinta la tabla de productos con stock, unidades vendidas e ingresos. @param {Array} productos */
 function renderReporteProductos(productos) {
     const cont = document.getElementById("reporte-productos");
     cont.innerHTML = "";
@@ -126,6 +149,7 @@ function renderReporteProductos(productos) {
     cont.appendChild(tabla);
 }
 
+/** Pinta la tabla con el detalle línea a línea de las ventas del periodo. @param {Array} ventas */
 function renderVentasDetalladas(ventas) {
     const cont = document.getElementById("ventas-detalladas");
     cont.innerHTML = "";

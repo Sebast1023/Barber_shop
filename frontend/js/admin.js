@@ -1,3 +1,11 @@
+/**
+ * admin.js — Panel de administración.
+ *
+ * Gestiona productos (crear, editar, reponer stock), servicios (crear,
+ * editar, eliminar) y empleados (alta y baja de barberos y recepcionistas)
+ * contra la API. Requiere sesión de administrador.
+ */
+
 // ===============================
 // PANEL DE ADMINISTRACIÓN
 // ===============================
@@ -7,6 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
     verificarSesionAdmin();
 });
 
+/** Exige sesión de administrador; si falta, redirige al login. Prepara el navbar e inicializa. */
 function verificarSesionAdmin() {
     const id = localStorage.getItem("admin_id");
     const nombre = localStorage.getItem("admin_nombre");
@@ -28,6 +37,7 @@ function verificarSesionAdmin() {
     inicializar();
 }
 
+/** Carga los listados iniciales y engancha los formularios a sus handlers. */
 function inicializar() {
     cargarProductos();
     cargarServicios();
@@ -41,6 +51,7 @@ function inicializar() {
 
 // ------- PRODUCTOS -------
 
+/** Lista todos los productos (incluye agotados) como filas editables y llena el selector de reposición. */
 async function cargarProductos() {
     const cont = document.getElementById("productos-list");
     const selRepo = document.getElementById("r-producto");
@@ -83,6 +94,7 @@ async function cargarProductos() {
     }
 }
 
+/** Crea un producto nuevo con los datos del formulario. @param {Event} e */
 async function crearProducto(e) {
     e.preventDefault();
     const payload = {
@@ -108,6 +120,7 @@ async function crearProducto(e) {
     }
 }
 
+/** Guarda los cambios de descripción y precio de un producto. @param {number} id */
 async function guardarProducto(id) {
     const payload = {
         descripcion: document.getElementById(`desc-${id}`).value,
@@ -130,6 +143,7 @@ async function guardarProducto(id) {
 
 // ------- REPOSICIÓN -------
 
+/** Registra una reposición de stock para el producto seleccionado. @param {Event} e */
 async function registrarReposicion(e) {
     e.preventDefault();
     const payload = {
@@ -156,6 +170,7 @@ async function registrarReposicion(e) {
 
 // ------- SERVICIOS -------
 
+/** Lista los servicios como filas editables, con botones de guardar y eliminar. */
 async function cargarServicios() {
     const cont = document.getElementById("servicios-list");
     try {
@@ -185,6 +200,7 @@ async function cargarServicios() {
     }
 }
 
+/** Crea un servicio nuevo con los datos del formulario. @param {Event} e */
 async function crearServicio(e) {
     e.preventDefault();
     const payload = {
@@ -209,6 +225,7 @@ async function crearServicio(e) {
     }
 }
 
+/** Guarda los cambios de descripción y precio de un servicio. @param {number} id */
 async function guardarServicio(id) {
     const payload = {
         descripcion: document.getElementById(`sdesc-${id}`).value,
@@ -229,6 +246,7 @@ async function guardarServicio(id) {
     }
 }
 
+/** Elimina un servicio tras confirmación. @param {number} id */
 async function eliminarServicio(id) {
     if (!confirm("¿Eliminar este servicio?")) return;
 
@@ -245,6 +263,7 @@ async function eliminarServicio(id) {
 
 // ------- EMPLEADOS -------
 
+/** Da de alta un empleado (barbero o recepcionista) con su cuenta de acceso. @param {Event} e */
 async function crearEmpleado(e) {
     e.preventDefault();
     const payload = {
@@ -275,6 +294,7 @@ async function crearEmpleado(e) {
 
 // ------- EMPLEADOS ACTUALES -------
 
+/** Carga y muestra las listas de barberos y recepcionistas activos. */
 async function cargarEmpleados() {
     const contB = document.getElementById("lista-barberos");
     const contR = document.getElementById("lista-recepcionistas");
@@ -296,6 +316,13 @@ async function cargarEmpleados() {
     }
 }
 
+/**
+ * Genera el HTML de una lista de empleados con su botón de baja.
+ * @param {Array} lista - Empleados a mostrar.
+ * @param {string} rol - 'barbero' o 'recepcionista'.
+ * @param {boolean} mostrarExperiencia - Si debe mostrarse la experiencia (solo barberos).
+ * @returns {string} HTML listo para insertar.
+ */
 function renderEmpleados(lista, rol, mostrarExperiencia) {
     if (!lista || !lista.length) {
         return "<p style='color:#888;'>No hay registros.</p>";
@@ -320,6 +347,12 @@ function renderEmpleados(lista, rol, mostrarExperiencia) {
     }).join("");
 }
 
+/**
+ * Da de baja a un empleado (y su cuenta) tras confirmación.
+ * @param {string} rol - 'barbero' o 'recepcionista'.
+ * @param {number} id - Id del empleado.
+ * @param {string} nombre - Nombre para el mensaje de confirmación.
+ */
 async function eliminarEmpleado(rol, id, nombre) {
     if (!confirm(`¿Dar de baja a ${nombre}? Se eliminará su cuenta de acceso.`)) return;
 

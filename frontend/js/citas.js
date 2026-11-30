@@ -1,7 +1,19 @@
+/**
+ * citas.js — Pantalla "Mis citas" del cliente.
+ *
+ * Carga las citas del cliente y las reparte en dos secciones: las PENDIENTES
+ * (con botón para cancelar) y el historial (atendidas o canceladas).
+ */
+
 document.addEventListener("DOMContentLoaded", () => {
     cargarMisCitas();
 });
 
+/**
+ * Trae las citas del cliente logueado desde la API y las renderiza. Separa
+ * las pendientes del historial y muestra un mensaje si alguna lista queda
+ * vacía. Redirige al login si no hay sesión.
+ */
 async function cargarMisCitas() {
     const clienteId = localStorage.getItem("cliente_id");
     
@@ -111,6 +123,10 @@ async function cargarMisCitas() {
     }
 }
 
+/**
+ * Cancela una cita tras pedir confirmación al usuario y recarga la lista.
+ * @param {number} idCita - Identificador de la cita a cancelar.
+ */
 async function prepararCancelacion(idCita) {
     // 1. Preguntamos para evitar clics por accidente
     const confirmar = confirm("¿Estás seguro de que deseas cancelar esta cita? Esta acción no se puede deshacer.");

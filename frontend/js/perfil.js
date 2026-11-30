@@ -1,3 +1,11 @@
+/**
+ * perfil.js — Perfil del cliente.
+ *
+ * Muestra los datos personales, la próxima cita y el historial de compras de
+ * productos. Permite editar el teléfono. Todo depende de que exista
+ * `cliente_id` en localStorage; si no, redirige al login.
+ */
+
 document.addEventListener("DOMContentLoaded", () => {
     verificarSesionNavbar();
     cargarPerfil();
@@ -7,12 +15,14 @@ document.addEventListener("DOMContentLoaded", () => {
 // ===============================
 // ETIQUETAS AMIGABLES
 // ===============================
+/** Traduce el código de modalidad de entrega a un texto con icono. */
 function etiquetaModalidad(modalidad) {
     if (modalidad === "RECOGIDO") return "🏪 Retiro en tienda";
     if (modalidad === "ENVIO") return "🚚 Envío a domicilio";
     return modalidad;
 }
 
+/** Devuelve el texto y color del badge según el estado de entrega. */
 function etiquetaEstadoEntrega(estado) {
     if (estado === "ENTREGADO") return { texto: "Entregado", color: "#4caf50" };
     return { texto: "Pendiente", color: "#cda45e" };
@@ -21,6 +31,10 @@ function etiquetaEstadoEntrega(estado) {
 // ===============================
 // HISTORIAL DE COMPRAS DE PRODUCTOS
 // ===============================
+/**
+ * Carga las compras del cliente, agrupa las líneas por venta (id_venta),
+ * calcula el total de cada pedido y las muestra como tarjetas.
+ */
 async function cargarHistorialCompras() {
     const clienteId = localStorage.getItem("cliente_id");
     const cont = document.getElementById("historial-compras");
@@ -94,6 +108,7 @@ async function cargarHistorialCompras() {
 // ===============================
 // 1. ACTUALIZAR EL NAVBAR (Cerrar sesión)
 // ===============================
+/** Pone el saludo y el botón de cerrar sesión en el navbar del perfil. */
 function verificarSesionNavbar() {
     const navButtons = document.querySelector(".nav-buttons");
     if (!navButtons) return;
@@ -120,6 +135,10 @@ function verificarSesionNavbar() {
 // ===============================
 // 2. CARGAR LOS DATOS DESDE POSTGRESQL
 // ===============================
+/**
+ * Carga el perfil del cliente desde la API y rellena los datos personales,
+ * la próxima cita y el botón para editar el teléfono (que envía un PATCH).
+ */
 async function cargarPerfil() {
     const clienteId = localStorage.getItem("cliente_id");
 

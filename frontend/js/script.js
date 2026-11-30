@@ -1,3 +1,10 @@
+/**
+ * script.js — Página de inicio pública (index.html).
+ *
+ * Rellena las secciones de servicios y barberos con datos reales de la API y
+ * adapta el navbar si hay un cliente con sesión iniciada.
+ */
+
 // js/script.js
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -9,6 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // ===============================
 // 1. CARGAR SERVICIOS EN EL INICIO
 // ===============================
+/** Carga los servicios desde la API y los muestra como tarjetas en el inicio. */
 async function cargarServiciosIndex() {
     // Seleccionamos el contenedor específico de la sección de servicios
     const contenedor = document.querySelector("#servicios .services-container");
@@ -42,6 +50,7 @@ async function cargarServiciosIndex() {
 // ===============================
 // 2. CARGAR BARBEROS EN EL INICIO
 // ===============================
+/** Carga los barberos desde la API y los muestra como tarjetas en el inicio. */
 async function cargarBarberosIndex() {
     // Seleccionamos el contenedor específico de la sección de barberos
     const contenedor = document.querySelector("#barberos .services-container");
@@ -75,6 +84,10 @@ async function cargarBarberosIndex() {
 // ===============================
 // 3. VERIFICAR SESIÓN EN EL INICIO
 // ===============================
+/**
+ * Si hay un cliente logueado, cambia los botones del navbar por el saludo,
+ * los accesos a perfil/agendar y el botón de cerrar sesión.
+ */
 function verificarSesionIndex() {
     const navButtons = document.querySelector(".nav-buttons");
     if (!navButtons) return;

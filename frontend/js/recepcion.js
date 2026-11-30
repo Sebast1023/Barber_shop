@@ -1,14 +1,25 @@
+/**
+ * recepcion.js — Panel de recepción.
+ *
+ * Reúne las tareas del mostrador: ver la agenda del día del salón, agendar
+ * citas presenciales, registrar clientes sin cuenta, un punto de venta con
+ * carrito para cobrar productos y la entrega de pedidos marcados para recoger.
+ * Requiere sesión de recepcionista.
+ */
+
 // ===============================
 // PANEL DE RECEPCIÓN
 // ===============================
 const API = "http://127.0.0.1:8000/api";
 
-let carrito = []; // [{ id_producto, nombre, precio, cantidad }]
+// Carrito del punto de venta: [{ id_producto, nombre, precio, cantidad }]
+let carrito = [];
 
 document.addEventListener("DOMContentLoaded", () => {
     verificarSesionRecepcion();
 });
 
+/** Exige sesión de recepcionista; si falta, redirige al login. Prepara el navbar e inicializa. */
 function verificarSesionRecepcion() {
     const id = localStorage.getItem("recepcionista_id");
     const nombre = localStorage.getItem("recepcionista_nombre");
@@ -30,6 +41,7 @@ function verificarSesionRecepcion() {
     inicializar();
 }
 
+/** Fija la fecha de hoy, carga los catálogos y la agenda, y engancha todos los listeners. */
 async function inicializar() {
     // Fecha de hoy por defecto en los filtros
     const hoy = new Date().toISOString().split("T")[0];
@@ -58,6 +70,7 @@ async function inicializar() {
 
 // ------- Cargas de catálogos -------
 
+/** Carga los barberos en los selectores de filtro y de cita. */
 async function cargarBarberos() {
     const res = await fetch(`${API}/barberos/`);
     const barberos = await res.json();
@@ -77,6 +90,7 @@ async function cargarBarberos() {
     });
 }
 
+/** Carga los servicios (con su precio) en el selector de cita. */
 async function cargarServicios() {
     const res = await fetch(`${API}/servicios/`);
     const servicios = await res.json();
@@ -89,6 +103,7 @@ async function cargarServicios() {
     });
 }
 
+/** Carga los clientes en los selectores de cita y de venta. */
 async function cargarClientes() {
     const res = await fetch(`${API}/clientes/publico/`);
     const clientes = await res.json();
@@ -108,6 +123,7 @@ async function cargarClientes() {
     });
 }
 
+/** Carga los productos disponibles en el selector del punto de venta (guarda precio y stock en data-*). */
 async function cargarProductos() {
     const res = await fetch(`${API}/productos/`);
     const productos = await res.json();
@@ -126,6 +142,7 @@ async function cargarProductos() {
 
 // ------- Agenda del día -------
 
+/** Carga la agenda global del salón según los filtros de fecha y barbero. */
 async function cargarAgenda() {
     const fecha = document.getElementById("filtro-fecha").value;
     const barberoId = document.getElementById("filtro-barbero").value;
@@ -179,6 +196,7 @@ async function cargarAgenda() {
 
 // ------- Agendar cita presencial -------
 
+/** Agenda una cita en nombre de un cliente desde el mostrador. @param {Event} e */
 async function agendarCitaPresencial(e) {
     e.preventDefault();
 
@@ -226,6 +244,11 @@ async function agendarCitaPresencial(e) {
 
 // ------- Cliente rápido (sin cuenta) -------
 
+/**
+ * Registra un cliente presencial (sin cuenta web) y lo añade a los selectores
+ * sin recargar, dejándolo preseleccionado para agendar de inmediato.
+ * @param {Event} e
+ */
 async function registrarClienteRapido(e) {
     e.preventDefault();
 
@@ -267,6 +290,7 @@ async function registrarClienteRapido(e) {
 
 // ------- Punto de venta -------
 
+/** Agrega el producto seleccionado al carrito, validando cantidad y stock disponible. */
 function agregarItemCarrito() {
     const sel = document.getElementById("venta-producto");
     const opt = sel.options[sel.selectedIndex];
@@ -303,6 +327,7 @@ function agregarItemCarrito() {
     renderCarrito();
 }
 
+/** Redibuja el carrito y recalcula el total. */
 function renderCarrito() {
     const cont = document.getElementById("venta-carrito");
     cont.innerHTML = "";
@@ -333,11 +358,16 @@ function renderCarrito() {
         "Total: $" + total.toLocaleString("es-CO");
 }
 
+/** Quita del carrito el ítem en la posición dada. @param {number} idx */
 function quitarItem(idx) {
     carrito.splice(idx, 1);
     renderCarrito();
 }
 
+/**
+ * Cobra la venta del carrito: la envía como RECOGIDO ya ENTREGADO (venta de
+ * caja), vacía el carrito y refresca el stock.
+ */
 async function cobrarVenta() {
     const id_cliente = document.getElementById("venta-cliente").value;
     const metodo_pago = document.getElementById("venta-pago").value;
@@ -385,6 +415,7 @@ async function cobrarVenta() {
 
 // ------- Pedidos para recoger (compras online) -------
 
+/** Lista los pedidos RECOGIDO filtrados por estado, con botón para marcarlos entregados. */
 async function cargarPedidosRecogido() {
     const cont = document.getElementById("pedidos-recogido-list");
     const estado = document.getElementById("filtro-estado-recogido").value;
@@ -439,6 +470,7 @@ async function cargarPedidosRecogido() {
     }
 }
 
+/** Marca un pedido como entregado tras confirmación y recarga la lista. @param {number} ventaId */
 async function entregarPedido(ventaId) {
     if (!confirm(`¿Confirmas la entrega del pedido #${ventaId} al cliente?`)) return;
 
