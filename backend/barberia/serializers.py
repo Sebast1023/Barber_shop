@@ -1,6 +1,10 @@
 # barberia/serializers.py
 from rest_framework import serializers
-from .models import Servicio, Barbero, Cita, Producto, Venta, DetalleVenta, Reposicion, VVentaDetallada, VReporteProducto
+from .models import (
+    Servicio, Barbero, Cita, Producto, Venta, DetalleVenta,
+    Reposicion, VProductoDisponible, VClientePublico,
+    VVentaDetallada, VReporteProducto,
+)
 
 class ServicioSerializer(serializers.ModelSerializer):
     class Meta:
@@ -38,6 +42,16 @@ class DetalleVentaSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 # ---- Serializers de vistas (solo lectura) ----
+
+class VProductoDisponibleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = VProductoDisponible
+        fields = '__all__'
+
+class VClientePublicoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = VClientePublico
+        fields = '__all__'
 
 class VVentaDetalladaSerializer(serializers.ModelSerializer):
     class Meta:
