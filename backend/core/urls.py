@@ -58,4 +58,8 @@ urlpatterns = [
 
     # --- Reportes ---
     path('api/reportes/general/', views.reporte_general, name='reporte_general'),
+
+    # --- Consultas con subconsultas (SQL) ---
+    path('api/servicios/sobre-promedio/', views.servicios_sobre_promedio, name='servicios_sobre_promedio'),
+    path('api/clientes/sin-citas/', views.clientes_sin_citas, name='clientes_sin_citas'),
 ]

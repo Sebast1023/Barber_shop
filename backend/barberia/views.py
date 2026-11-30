@@ -1143,3 +1143,74 @@ def restablecer_contrasena(request):
     usuario.save()
 
     return Response({"mensaje": "Contraseña actualizada. Ya puedes iniciar sesión."}, status=status.HTTP_200_OK)
+
+
+# ==========================================================
+# CONSULTAS CON SUBCONSULTAS (SQL)
+# ==========================================================
+# Estos dos endpoints exponen consultas que usan subconsultas (las mismas de
+# la sección 5 del script Barber_shop.sql). Se escriben con SQL crudo para que
+# la subconsulta quede idéntica a la del script y sea fácil de verificar.
+
+@api_view(['GET'])
+def servicios_sobre_promedio(request):
+    """Servicios cuyo precio supera el promedio general de servicios.
+
+    Usa una subconsulta escalar en el WHERE:
+        WHERE precio > (SELECT AVG(precio) FROM servicios)
+    """
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id_servicio, nombre, precio "
+                "FROM servicios "
+                "WHERE precio > (SELECT AVG(precio) FROM servicios) "
+                "ORDER BY precio DESC"
+            )
+            filas = cursor.fetchall()
+
+        datos = [
+            {
+                "id_servicio": id_servicio,
+                "nombre": nombre,
+                "precio": float(precio),
+            }
+            for (id_servicio, nombre, precio) in filas
+        ]
+        return Response(datos, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['GET'])
+def clientes_sin_citas(request):
+    """Clientes registrados que nunca han agendado una cita.
+
+    Usa una subconsulta correlacionada con NOT EXISTS en el WHERE:
+        WHERE NOT EXISTS (SELECT 1 FROM citas ci WHERE ci.id_cliente = c.id_cliente)
+    Útil para que administración detecte clientes inactivos.
+    """
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT c.id_cliente, c.nombre, c.telefono, c.correo "
+                "FROM clientes c "
+                "WHERE NOT EXISTS ("
+                "    SELECT 1 FROM citas ci WHERE ci.id_cliente = c.id_cliente"
+                ") "
+                "ORDER BY c.nombre"
+            )
+            filas = cursor.fetchall()
+
+        datos = [
+            {
+                "id_cliente": id_cliente,
+                "nombre": nombre,
+                "telefono": telefono,
+                "correo": correo,
+            }
+            for (id_cliente, nombre, telefono, correo) in filas
+        ]
+        return Response(datos, status=status.HTTP_200_OK)
+    except Exception as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)

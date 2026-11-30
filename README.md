@@ -239,6 +239,13 @@ Todos los endpoints tienen el prefijo base `http://127.0.0.1:8000`.
 |---|---|---|
 | GET | `/api/reportes/general/` | Reporte consolidado: productos, ventas del mes y citas atendidas. |
 
+### Consultas con subconsultas
+
+| Método | URL | Descripción |
+|---|---|---|
+| GET | `/api/servicios/sobre-promedio/` | Servicios con precio mayor al promedio general (subconsulta escalar en WHERE). |
+| GET | `/api/clientes/sin-citas/` | Clientes registrados que nunca han agendado una cita (subconsulta NOT EXISTS). |
+
 ---
 
 ## Requerimientos funcionales (R5)
@@ -279,6 +286,13 @@ Genera un reporte consolidado por mes y año: unidades vendidas e ingresos por p
 
 - **Endpoint:** `GET /api/reportes/general/`
 - **Tablas / vistas que consulta:** `v_reporte_productos`, `v_ventas_detalladas`, `detalle_ventas` y `citas`. No modifica datos.
+
+### Consultas con subconsultas
+
+Dos endpoints de solo lectura que ejecutan consultas con subconsultas (tomadas de la sección 5 del script `Barber_shop.sql`):
+
+- **Servicios por encima del promedio** — `GET /api/servicios/sobre-promedio/`. Subconsulta escalar en el `WHERE`: `precio > (SELECT AVG(precio) FROM servicios)`. Consulta la tabla `servicios`. No modifica datos.
+- **Clientes sin citas** — `GET /api/clientes/sin-citas/`. Subconsulta correlacionada con `NOT EXISTS` sobre `citas`. Consulta las tablas `clientes` y `citas`. No modifica datos.
 
 ### Funcionalidad adicional: recuperación de contraseña
 
