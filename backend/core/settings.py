@@ -79,7 +79,7 @@ WSGI_APPLICATION = 'core.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'Barber_shop',
+        'NAME': 'Barber_prueba',
         'USER': 'postgres', # o el usuario que tengas
         'PASSWORD': 'postgres',
         'HOST': 'localhost',
