@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reportes | Barbería</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/citas.css">
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <header>
+        <nav class="navbar">
+            <a href="../index.html" class="logo">
+                <img src="../img/Logo.jpg" alt="Logo de la barbería">
+            </a>
+            <ul class="nav-links">
+                <li><a href="panel-admin.html">Administración</a></li>
+                <li><a href="#" style="color:#cda45e;">Reportes</a></li>
+            </ul>
+            <div class="nav-buttons">
+                <span id="nombre-analista" style="color:#ccc; margin-right:20px; font-size:14px;">Hola</span>
+                <button id="btn-logout-analista" class="btn-secondary" style="cursor:pointer; background:transparent;">Cerrar sesión</button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="appointments-page">
+        <div class="appointments-header">
+            <p>ANÁLISIS</p>
+            <h1>Reportes Financieros</h1>
+            <span>Consulta ventas, inventario y actividad por mes.</span>
+        </div>
+
+        <div class="appointments-container">
+
+            <!-- FILTRO MES/AÑO -->
+            <section class="appointments-section">
+                <div class="section-heading" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px;">
+                    <h2>Periodo</h2>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <select id="filtro-mes" style="padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;"></select>
+                        <input type="number" id="filtro-anio" style="width:110px; padding:8px; border-radius:6px; border:1px solid #333; background:#1a1a1a; color:#fff;">
+                        <button id="btn-generar" class="btn-primary" style="cursor:pointer;">Generar</button>
+                    </div>
+                </div>
+
+                <!-- Tarjetas resumen -->
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:15px; margin:20px 0;">
+                    <div style="background:#1a1a1a; border:1px solid #333; border-left:4px solid #cda45e; padding:16px; border-radius:8px;">
+                        <span style="color:#aaa; font-size:13px; display:block;">Ingresos por ventas</span>
+                        <strong id="kpi-ingresos" style="color:#cda45e; font-size:22px;">$0</strong>
+                    </div>
+                    <div style="background:#1a1a1a; border:1px solid #333; border-left:4px solid #28a745; padding:16px; border-radius:8px;">
+                        <span style="color:#aaa; font-size:13px; display:block;">Citas atendidas</span>
+                        <strong id="kpi-citas" style="color:#fff; font-size:22px;">0</strong>
+                    </div>
+                </div>
+            </section>
+
+            <!-- REPORTE DE PRODUCTOS -->
+            <section class="appointments-section" style="margin-top:35px;">
+                <div class="section-heading"><h2>Reporte de Productos</h2></div>
+                <div id="reporte-productos" style="margin-top:15px; overflow-x:auto;">
+                    <p style="color:#ccc;">Genera un reporte para ver los datos.</p>
+                </div>
+            </section>
+
+            <!-- VENTAS DETALLADAS -->
+            <section class="appointments-section" style="margin-top:35px;">
+                <div class="section-heading"><h2>Ventas Detalladas</h2></div>
+                <div id="ventas-detalladas" style="margin-top:15px; overflow-x:auto;">
+                    <p style="color:#ccc;">Genera un reporte para ver los datos.</p>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script src="../js/reportes.js"></script>
+</body>
+</html>
