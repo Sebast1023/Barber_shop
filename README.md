@@ -17,8 +17,6 @@ Barber Shop es un sistema de gestión para una barbería que permite agendar cit
 
 ## Arquitectura del proyecto
 
-![Diagrama de arquitectura](frontend/img/Diagram.png)
-
 - **Backend:** API REST desarrollada con Django y Django REST Framework.
 - **Frontend:** HTML, CSS y JavaScript nativo.
 - **Base de datos:** PostgreSQL.
